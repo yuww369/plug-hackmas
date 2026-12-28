@@ -58,17 +58,17 @@ function countUp(id, value) {
   requestAnimationFrame(tick);
 }
 const KIND_STYLE = {
-  'forgotten':        { c: '#ff4fd8', tint: 'rgba(255,79,216,.12)',  icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>' },
-  'duplicate':        { c: '#3df5ff', tint: 'rgba(61,245,255,.12)',  icon: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>' },
-  'price-increase':   { c: '#ffd23d', tint: 'rgba(255,210,61,.14)', icon: '<path d="m4 16 5-6 4 3 7-8"/><path d="M15 5h5v5"/>' },
-  'bill-spike':       { c: '#ff4fd8', tint: 'rgba(255,79,216,.12)',  icon: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>' },
-  'small-recurring':  { c: '#9d8cff', tint: 'rgba(157,140,255,.14)',  icon: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/>' },
-  'interest':         { c: '#ff4fd8', tint: 'rgba(255,79,216,.12)',   icon: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>' },
-  'trial':            { c: '#3df5ff', tint: 'rgba(61,245,255,.12)', icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
+  'forgotten':        { c: '#a6ff3e', tint: 'rgba(166,255,62,.12)',  icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>' },
+  'duplicate':        { c: '#ffb02e', tint: 'rgba(255,176,46,.12)',  icon: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>' },
+  'price-increase':   { c: '#ffc93d', tint: 'rgba(255,201,61,.14)', icon: '<path d="m4 16 5-6 4 3 7-8"/><path d="M15 5h5v5"/>' },
+  'bill-spike':       { c: '#a6ff3e', tint: 'rgba(166,255,62,.12)',  icon: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>' },
+  'small-recurring':  { c: '#8fe388', tint: 'rgba(143,227,136,.14)',  icon: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/>' },
+  'interest':         { c: '#a6ff3e', tint: 'rgba(166,255,62,.12)',   icon: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>' },
+  'trial':            { c: '#ffb02e', tint: 'rgba(255,176,46,.12)', icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
 };
 const kindStyle = (k) => KIND_STYLE[k] || { c: '#505a63', tint: 'rgba(80,90,99,.1)',
   icon: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>' };
-const CAT_COLORS = ['#ff4fd8', '#3df5ff', '#9d8cff', '#ffd23d', '#e4eef3', '#5a45c9'];
+const CAT_COLORS = ['#a6ff3e', '#ffb02e', '#8fe388', '#ffc93d', '#f3ecd9', '#2e6b4a'];
 function sparkline(leak) {
   const nums = (String(leak.evidence).match(/\$([\d,]+\.\d{2})/g) || [])
     .map((m) => Number(m.slice(1).replace(/,/g, ''))).filter((n) => n > 0);
@@ -212,7 +212,7 @@ function drawChart(series) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
   if (!series.length) {
-    ctx.fillStyle = '#cfc6ff'; ctx.font = '14px Sometype, monospace';
+    ctx.fillStyle = '#d8e6c3'; ctx.font = '14px Sometype, monospace';
     ctx.fillText('Load data to see your projected balance to payday.', 12, 30);
     return;
   }
@@ -221,9 +221,9 @@ function drawChart(series) {
   const pad = (max - min) * 0.12 || 10;
   const x = (i) => 72 + (w - 86) * (i / Math.max(1, series.length - 1));
   const y = (v) => 14 + (h - 44) * (1 - (v - min + pad) / (max - min + pad * 2));
-  ctx.strokeStyle = 'rgba(157,140,255,.4)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(143,227,136,.4)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(w - 14, y(0)); ctx.stroke();
-  ctx.fillStyle = '#9d8cff'; ctx.font = '11px Sometype, monospace';
+  ctx.fillStyle = '#8fe388'; ctx.font = '11px Sometype, monospace';
   ctx.fillText(fmt(max), 2, y(max) + 4);
   ctx.fillText(fmt(min), 2, y(min) + 4);
   const line = (key, color) => {
@@ -233,29 +233,29 @@ function drawChart(series) {
   };
   // area fill under the plugged line
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(255,79,216,.45)');
-  grad.addColorStop(0.55, 'rgba(61,245,255,.22)');
-  grad.addColorStop(1, 'rgba(61,245,255,0)');
+  grad.addColorStop(0, 'rgba(166,255,62,.45)');
+  grad.addColorStop(0.55, 'rgba(255,176,46,.22)');
+  grad.addColorStop(1, 'rgba(255,176,46,0)');
   ctx.beginPath();
   series.forEach((s, i) => { const px = x(i), py = y(s.plugged); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.lineTo(x(series.length - 1), h - 30); ctx.lineTo(x(0), h - 30); ctx.closePath();
   ctx.fillStyle = grad; ctx.fill();
-  line('balance', '#9d8cff');
+  line('balance', '#8fe388');
   const pgrad = ctx.createLinearGradient(0, 0, w, 0);
-  pgrad.addColorStop(0, '#3df5ff'); pgrad.addColorStop(1, '#ff4fd8');
+  pgrad.addColorStop(0, '#ffb02e'); pgrad.addColorStop(1, '#a6ff3e');
   line('plugged', pgrad);
   const last = series[series.length - 1];
   ctx.font = '12px Sometype, monospace'; ctx.textAlign = 'right';
-  ctx.fillStyle = '#3df5ff'; ctx.fillText(fmt(last.plugged), w - 16, y(last.plugged) - 10);
-  ctx.fillStyle = '#9d8cff'; ctx.fillText(fmt(last.balance), w - 16, y(last.balance) + 18);
+  ctx.fillStyle = '#ffb02e'; ctx.fillText(fmt(last.plugged), w - 16, y(last.plugged) - 10);
+  ctx.fillStyle = '#8fe388'; ctx.fillText(fmt(last.balance), w - 16, y(last.balance) + 18);
   // payday marker at the end of the projection
   const px = x(series.length - 1), py = y(last.plugged);
   ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,79,216,.3)'; ctx.fill();
+  ctx.fillStyle = 'rgba(166,255,62,.3)'; ctx.fill();
   ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
-  ctx.fillStyle = '#ff4fd8'; ctx.fill();
+  ctx.fillStyle = '#a6ff3e'; ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ff4fd8'; ctx.font = '600 11px Sometype, monospace';
+  ctx.fillStyle = '#a6ff3e'; ctx.font = '600 11px Sometype, monospace';
   ctx.fillText('PAYDAY', w - 16, Math.max(14, py - 22));
   ctx.textAlign = 'left';
 }
@@ -440,9 +440,9 @@ document.querySelectorAll('.reveal').forEach((el) => {
         const i = r * cols + c;
         const tone = (i * 31) % 11;
         if (tone > 6) continue;
-        t.fillStyle = tone === 0 ? 'rgba(255,79,216,.13)'
-          : tone === 1 ? 'rgba(61,245,255,.10)'
-          : 'rgba(90,69,201,.22)';
+        t.fillStyle = tone === 0 ? 'rgba(166,255,62,.13)'
+          : tone === 1 ? 'rgba(255,176,46,.10)'
+          : 'rgba(46,107,74,.30)';
         t.fillText(GLYPHS[(i * 7 + r * 13) % GLYPHS.length], c * SIZE + 4, r * SIZE + 3);
       }
     }
