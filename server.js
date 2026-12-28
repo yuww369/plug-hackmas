@@ -84,7 +84,7 @@ async function discoverConnectors() {
   return connectorStatus();
 }
 function connectorStatus() {
-  return CONNECTOR_DEFS.map((d) => {
+  return CONNECTOR_DEFS.filter((d) => connectors[d.name].status === 'live').map((d) => {
     const c = connectors[d.name];
     return { name: c.name, role: c.role, status: c.status, source: c.source };
   });
