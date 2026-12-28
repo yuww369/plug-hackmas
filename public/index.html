@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLUG — plug your money leaks</title>
+<meta name="description" content="Your money is leaking. PLUG finds it, proves it, and plugs it — with your approval.">
+<meta name="theme-color" content="#120b33">
+<meta property="og:title" content="PLUG — plug your money leaks">
+<meta property="og:description" content="Your money is leaking. PLUG finds it, proves it, and plugs it — with your approval.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ff4fd8'/%3E%3Cpath d='M11 6v7M21 6v7M8 13h16v3a8 8 0 0 1-16 0zM16 24v4' stroke='%23160d40' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/jersey10.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sometype-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+<header class="nav">
+  <a class="wordmark" href="/" aria-label="PLUG home">
+    <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M11 6v7M21 6v7M8 13h16v3a8 8 0 0 1-16 0zM16 24v4"/></svg>
+    PLUG</a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#leaks-section">Leaks</a>
+    <a href="#cashflow">Cashflow</a>
+    <a href="#briefing-section">Briefing</a>
+    <a href="#proof">Proof</a>
+  </nav>
+  <div class="nav-actions">
+    <button id="patrolBtn" class="pill pill-glass">Run night patrol</button>
+    <button id="demoBtn" class="pill pill-primary">Load demo month</button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <div class="hero-copy reveal">
+      <p class="eyebrow eyebrow-dark"><span class="live-dot" aria-hidden="true"></span>Personal money-leak guardian</p>
+      <h1>Your money is leaking.<br>PLUG finds it, proves it,<br>and <em>plugs it.</em></h1>
+      <p class="hero-sub"><span class="bar">Forgotten subscriptions, quiet price rises, bill spikes, small charges that add up.</span>
+        <span class="bar pink">Every leak comes with evidence and a ready action.</span>
+        <span class="bar">Nothing moves without your approval.</span></p>
+      <div class="hero-cta">
+        <button id="demoBtn2" class="pill pill-primary pill-lg">Load demo month
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <a class="pill pill-outline-dark pill-lg" href="#add">Use your own money</a>
+      </div>
+      <p class="source-line" id="sourceLine">No data yet. Load the demo month, or paste your own transactions below.</p>
+    </div>
+
+    <div class="dash reveal" aria-label="Money leak dashboard">
+      <div class="dash-top">
+        <span class="dash-title">Leak dashboard</span>
+        <span class="dash-chip" id="dashChip">Awaiting data</span>
+      </div>
+      <div class="dash-main">
+        <div class="gauge-wrap">
+          <svg class="gauge" viewBox="0 0 160 160" role="img" aria-label="Share of leaks plugged">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ff4fd8"/><stop offset="1" stop-color="#3df5ff"/>
+              </linearGradient>
+            </defs>
+            <circle class="gauge-track" cx="80" cy="80" r="66"/>
+            <circle class="gauge-arc" id="gaugeArc" cx="80" cy="80" r="66"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-num" id="leakNum">—</span>
+            <span class="gauge-label">leaking / month</span>
+          </div>
+        </div>
+        <div class="dash-stats" aria-live="polite">
+          <div class="dstat"><span class="dstat-num" id="yearNum">—</span><span class="dstat-label">leaking per year</span></div>
+          <div class="dstat"><span class="dstat-num accent" id="savedNum">$0</span><span class="dstat-label" id="savedLabel">plugged per month</span></div>
+          <div class="dstat"><span class="dstat-num" id="balanceNum">—</span><span class="dstat-label">balance today</span></div>
+        </div>
+      </div>
+      <div class="progress-block">
+        <div class="progress-head"><span>Plugged vs leaking</span><span id="progressPct">0% plugged</span></div>
+        <div class="progress" role="progressbar" aria-label="Share plugged" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+      <div class="cat-block">
+        <p class="cat-title">Where it goes <span>top categories, last 30 days</span></p>
+        <div id="catBars" class="cat-bars"><p class="cat-empty">Load the demo month to see your spending shape.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <section class="band band-light" id="how" aria-labelledby="how-title">
+    <div class="page">
+      <div class="section-head reveal">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-title">Three steps.<br>No surprises.</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg></span>
+          <span class="step-num">01</span><h3>PLUG patrols</h3>
+          <p>Every night it reads your transactions and hunts forgotten subscriptions, quiet price rises, bill spikes, and small charges that add up.</p></li>
+        <li class="reveal"><span class="step-icon teal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8M8.5 11l2 2 3.5-4"/></svg></span>
+          <span class="step-num">02</span><h3>Every leak comes with proof</h3>
+          <p>The exact charges, what they cost per month and per year, and a ready-to-send action — negotiation, dispute, or cancellation draft.</p></li>
+        <li class="reveal"><span class="step-icon pink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6M15 3v6M6 9h12v2.5a6 6 0 0 1-12 0zM12 17.5V21"/></svg></span>
+          <span class="step-num">03</span><h3>You approve, PLUG remembers</h3>
+          <p>Nothing is cancelled or archived without your approval. Decisions are remembered, so rejected suggestions never nag twice.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band band-soft" id="leaks-section" aria-labelledby="leaks-title">
+    <div class="page">
+      <div class="section-head reveal">
+        <p class="eyebrow">Evidence first · approval always</p>
+        <h2 id="leaks-title">Leaks found</h2>
+        <p class="section-sub" id="leakHint"><span class="bar">Each leak shows its proof, what it costs you, and the exact action PLUG prepared. You decide.</span></p>
+      </div>
+      <div id="leaks" class="leaks">
+        <div class="empty-card">
+          <span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+          <p class="empty-title">Nothing to show yet</p>
+          <p>Load the demo month and PLUG will hunt in seconds — or paste your own transactions further down.</p>
+          <button class="pill pill-dark" data-demo>Load demo month</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-dark" id="cashflow" aria-labelledby="cashflow-title">
+    <div class="page">
+      <div class="section-head reveal">
+        <p class="eyebrow eyebrow-dark">To payday</p>
+        <h2 id="cashflow-title">Cashflow, with and<br>without the leaks</h2>
+        <p class="section-sub sub-dark" id="forecastHint"><span class="bar">Load data to see your projected balance.</span></p>
+      </div>
+      <div class="panel chart-panel reveal">
+        <div class="chart-legend" aria-hidden="true">
+          <span><i class="swatch swatch-asis"></i>As-is</span>
+          <span><i class="swatch swatch-plugged"></i>Leaks plugged</span>
+          <span class="legend-payday"><i class="payday-dot"></i>Payday</span>
+        </div>
+        <canvas id="chart" height="280" role="img" aria-label="Projected balance to payday, as-is versus leaks plugged"></canvas>
+        <div class="fact-row" id="forecastFacts"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-light" id="briefing-section" aria-labelledby="briefing-title">
+    <div class="page split">
+      <div class="split-text reveal">
+        <p class="eyebrow">Night patrol</p>
+        <h2 id="briefing-title">Wake up to a briefing,<br>not a surprise</h2>
+        <p class="section-sub"><span class="bar">PLUG patrols while you sleep and reports what leaked, what it plugged with your approval, and what needs a decision today.</span> <span class="bar cyan">Ask it anything about your money.</span></p>
+        <div class="row">
+          <button id="speakBtn" class="pill pill-soft">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+            Listen to briefing</button>
+          <span class="hint" id="voiceHint"></span>
+        </div>
+      </div>
+      <div class="panel briefing-panel reveal">
+        <div class="panel-head">
+          <p class="panel-label">Morning briefing</p>
+          <span class="panel-badge"><span class="live-dot" aria-hidden="true"></span>Patrol ready</span>
+        </div>
+        <p id="briefing" class="briefing">Run the night patrol, or load data, and your briefing appears here.</p>
+        <form id="askForm" class="ask">
+          <label for="askInput">Ask PLUG</label>
+          <div class="ask-row">
+            <input id="askInput" type="text" maxlength="500" placeholder="Where did my money go?" autocomplete="off">
+            <button class="pill pill-dark" type="submit">Ask</button>
+            <button class="pill pill-soft" type="button" id="micBtn">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              Voice</button>
+          </div>
+        </form>
+        <p id="answer" class="answer" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-soft" id="add" aria-labelledby="add-title">
+    <div class="page split">
+      <div class="split-text reveal">
+        <p class="eyebrow">Your money, your data</p>
+        <h2 id="add-title">Bring your own<br>transactions</h2>
+        <p class="section-sub"><span class="bar">Paste a CSV export or add a receipt. PLUG analyses it in place — decisions you make are remembered, so rejected suggestions never nag twice.</span></p>
+        <div class="archive-box">
+          <p class="panel-label">Archive</p>
+          <p class="hint">Monthly report and evidence, archived only with your approval.</p>
+          <div class="row">
+            <button id="archiveBtn" class="pill pill-soft">Approve &amp; archive report</button>
+            <a class="pill pill-outline" href="/api/report" target="_blank" rel="noopener">View report</a>
+          </div>
+          <p class="hint" id="archiveHint" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="panel reveal">
+        <label for="ingest">Paste transactions <span class="hint">CSV: date,name,amount,category</span></label>
+        <textarea id="ingest" rows="5" maxlength="2000000" spellcheck="false"
+          placeholder="2026-12-01,Salary,3200,income&#10;2026-12-03,StreamFlix,-15.49,streaming,watched weekly"></textarea>
+        <div class="row">
+          <button id="ingestBtn" class="pill pill-dark">Analyze</button>
+          <span class="hint" id="ingestHint" aria-live="polite"></span>
+        </div>
+        <hr class="rule">
+        <label for="receiptFile">Receipt photo</label>
+        <input id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="row row-inputs">
+          <input id="receiptMerchant" type="text" maxlength="120" placeholder="Merchant" aria-label="Receipt merchant">
+          <input id="receiptAmount" type="number" step="0.01" min="0" placeholder="Amount $" aria-label="Receipt amount in dollars">
+        </div>
+        <div class="row">
+          <button id="receiptBtn" class="pill pill-soft">Add receipt</button>
+          <span class="hint" id="receiptHint" aria-live="polite"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-dark" id="proof" aria-labelledby="proof-title">
+    <div class="page">
+      <div class="section-head center reveal">
+        <p class="eyebrow eyebrow-dark">Zero-key proof</p>
+        <h2 id="proof-title">No API key ever<br>touches this Sprite</h2>
+        <p class="section-sub sub-dark center-sub" id="zeroKey"><span class="bar">Checking connector status…</span></p>
+      </div>
+      <ul id="connectors" class="connectors"></ul>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span class="wordmark">
+      <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M11 6v7M21 6v7M8 13h16v3a8 8 0 0 1-16 0zM16 24v4"/></svg>
+      PLUG</span>
+    <p class="legal">PLUG by yuww369 — built on a Fly.io Sprite for Hackmas. Demo data is fictional;
+      your pasted transactions stay in this Sprite. Nothing is cancelled, negotiated, or archived without your approval.</p>
+    <button id="resetBtn" class="pill pill-glass pill-sm">Reset demo data</button>
+  </div>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

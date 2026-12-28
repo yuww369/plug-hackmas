@@ -1,0 +1,275 @@
+'use strict';
+/* Smoke tests: leak engine correctness on the demo dataset, forecast,
+ * approval flow over HTTP, honest DEMO status, no forbidden names. */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const { analyze, forecast, demoTransactions, parseIngest } = require(path.join(ROOT, 'server.js'));
+
+let passed = 0, failed = 0;
+function check(name, fn) {
+  try { fn(); passed++; console.log('PASS', name); }
+  catch (e) { failed++; console.log('FAIL', name, '-', e.message); }
+}
+
+/* --- Engine on demo dataset --- */
+const tx = demoTransactions();
+const a = analyze(tx, {});
+check('demo dataset has salary + expenses', () => {
+  assert(tx.some((t) => t.category === 'income'));
+  assert(tx.length > 60);
+});
+check('forgotten gym detected at $49/mo', () => {
+  const l = a.leaks.find((x) => x.kind === 'forgotten' && /GymFit/.test(x.merchant));
+  assert(l, 'gym leak missing'); assert.strictEqual(l.monthly, 49);
+});
+check('duplicate/forgotten streaming detected', () => {
+  assert(a.leaks.some((x) => /CineMax/.test(x.merchant)));
+});
+check('duplicate cloud storage detected', () => {
+  assert(a.leaks.some((x) => /DrivePlus/.test(x.merchant)));
+});
+check('internet price increase = $20/mo', () => {
+  const l = a.leaks.find((x) => x.kind === 'price-increase' && /FiberNet/.test(x.merchant));
+  assert(l); assert.strictEqual(l.monthly, 20);
+});
+check('electricity spike detected', () => {
+  const l = a.leaks.find((x) => x.kind === 'bill-spike');
+  assert(l); assert(l.monthly > 50);
+});
+check('coffee small-recurring excess detected', () => {
+  const l = a.leaks.find((x) => x.kind === 'small-recurring' && /Coffee/.test(x.merchant));
+  assert(l); assert.strictEqual(l.monthly, 65); // 18x$6.50 - 8x$6.50
+});
+check('card interest detected', () => {
+  assert(a.leaks.some((x) => x.kind === 'interest' && x.monthly === 38.2));
+});
+check('trial conversion detected', () => {
+  const l = a.leaks.find((x) => x.kind === 'trial');
+  assert(l); assert.strictEqual(l.monthly, 24.99);
+});
+check('every leak has evidence, confidence, action draft', () => {
+  for (const l of a.leaks) {
+    assert(l.evidence.length > 10, l.id);
+    assert(l.confidence > 0 && l.confidence <= 1, l.id);
+    assert(l.action.draft.length > 20, l.id);
+    assert.strictEqual(l.yearly, Math.round(l.monthly * 12 * 100) / 100);
+  }
+});
+check('total leaking is the sum of open leaks', () => {
+  const sum = Math.round(a.leaks.reduce((s, l) => s + l.monthly, 0) * 100) / 100;
+  assert.strictEqual(a.totalLeakingMonthly, sum);
+  assert(a.totalLeakingMonthly > 250, 'demo total should be substantial: ' + a.totalLeakingMonthly);
+});
+check('rejected leaks leave the total, approved count as plugged', () => {
+  const first = a.leaks[0], second = a.leaks[1];
+  const b = analyze(tx, {
+    [first.id]: { decision: 'rejected' },
+    [second.id]: { decision: 'approved' },
+  });
+  assert.strictEqual(b.pluggedMonthly, second.monthly);
+  assert(b.totalLeakingMonthly < a.totalLeakingMonthly - first.monthly);
+});
+check('forecast lands before payday with plugged scenario higher', () => {
+  const f = forecast(tx, 2500, a.totalLeakingMonthly);
+  assert(f.daysToPayday >= 1 && f.daysToPayday <= 31);
+  assert.strictEqual(f.series.length, f.daysToPayday);
+  assert(f.projectedPlugged > f.projectedAtPayday);
+});
+check('ingest rejects impossible dates', () => {
+  assert.strictEqual(parseIngest('2026-13-45,Bad,-10,x').length, 0);
+  assert.strictEqual(parseIngest('2026-02-30,Bad,-10,x').length, 0);
+});
+check('biggest leak is undecided only', () => {
+  const b = analyze(tx, { [a.leaks[0].id]: { decision: 'approved' } });
+  assert(b.biggest && b.biggest.id !== a.leaks[0].id);
+});
+check('ingest parses CSV and simple lines', () => {
+  const parsed = parseIngest('2026-12-01,Salary,3200,income\n2026-12-03,StreamFlix,-15.49,streaming\nCoffee -6.50');
+  assert.strictEqual(parsed.length, 3);
+  assert.strictEqual(parsed[1].amount, -15.49);
+  assert.strictEqual(parsed[2].amount, -6.5);
+});
+
+/* --- Stress round 3 regressions --- */
+check('ingest rejects absurd future/ancient dates (forecast bomb)', () => {
+  assert.strictEqual(parseIngest('9999-12-31,Salary,3200,income').length, 0);
+  assert.strictEqual(parseIngest('0001-01-01,Salary,3200,income').length, 0);
+});
+check('forecast horizon clamped for future salary', () => {
+  const f = forecast([{ id: 'x', date: '9999-12-31', name: 'Salary', amount: 3200, category: 'income', note: '' }], 2500, 0);
+  assert(f.daysToPayday <= 62, 'days ' + f.daysToPayday);
+  assert(f.series.length <= 62);
+});
+check('leak ids unique for slug-colliding merchants', () => {
+  const coll = [];
+  for (const [name, amt] of [['Gym Fit!', -49], ['Gym Fit?', -60]]) {
+    for (const d of ['2026-11-01', '2026-12-01']) {
+      coll.push({ id: name + d, date: d, name, amount: amt, category: 'fitness', note: 'last visit 90 days ago' });
+    }
+  }
+  const ids = analyze(coll, {}).leaks.map((l) => l.id);
+  assert.strictEqual(new Set(ids).size, ids.length, ids.join(','));
+});
+check('ingest line cap enforced', () => {
+  const many = Array.from({ length: 20000 }, () => '2026-12-01,Shop,-1,x').join('\n');
+  assert(parseIngest(many).length <= 10000);
+});
+
+/* --- No forbidden identity anywhere --- */
+check('no forbidden name in shipped files', () => {
+  const files = ['server.js', 'README.md', 'public/index.html', 'public/app.js', 'public/style.css'];
+  for (const f of files) {
+    const content = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert(!/yudha' + 'ponta/i.test(content), f);
+  }
+});
+
+/* --- HTTP flow --- */
+async function httpTests() {
+  const port = 18099;
+  const child = spawn('node', ['server.js'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(port) }, stdio: 'ignore',
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const wait = async () => {
+    for (let i = 0; i < 40; i++) {
+      try { const r = await fetch(base + '/api/status'); if (r.ok) return; } catch (_) {}
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error('server did not start');
+  };
+  try {
+    await wait();
+    const status = await (await fetch(base + '/api/status')).json();
+    check('status honest DEMO without connectors', () => {
+      assert.strictEqual(status.app, 'PLUG');
+      assert.strictEqual(status.author, 'yuww369');
+      assert(status.connectors.every((c) => c.status === 'demo'));
+      assert(/No API key/.test(status.zeroKey));
+    });
+    const demo = await (await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' })).json();
+    check('demo load returns leaks + forecast', () => {
+      assert(demo.leaks.length >= 8);
+      assert(demo.forecast.nextPayday);
+    });
+    const top = demo.leaks[0];
+    const decision = await (await fetch(`${base}/api/leaks/${top.id}/decision`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'approved' }),
+    })).json();
+    check('approval plugs leak and updates saved total', () => {
+      assert.strictEqual(decision.analysis.savedMonthly, top.monthly);
+      assert(decision.analysis.totalLeakingMonthly < demo.totalLeakingMonthly);
+      assert.strictEqual(decision.memory.mode, 'demo');
+    });
+    const patrol = await (await fetch(base + '/api/patrol', { method: 'POST', body: '{}' })).json();
+    check('night patrol briefing mentions leaking total', () => {
+      assert(/leaking \$/.test(patrol.patrol.briefing));
+    });
+    const ask = await (await fetch(base + '/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Where did my money go?' }),
+    })).json();
+    check('ask answers with categories', () => assert(/biggest categories/.test(ask.answer)));
+    const noConfirm = await fetch(base + '/api/archive', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    check('archive refuses without approval', () => assert.strictEqual(noConfirm.status, 400));
+    const archive = await (await fetch(base + '/api/archive', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: true }),
+    })).json();
+    check('archive demo fallback labelled', () => {
+      assert.strictEqual(archive.mode, 'demo');
+      assert(/Box connector not live/.test(archive.detail));
+    });
+    const home = await (await fetch(base + '/')).text();
+    check('homepage serves PLUG UI', () => assert(/Load demo month/.test(home)));
+    // --- QA regressions ---
+    const badAmount = await fetch(base + '/api/receipt', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchant: 'Y', amount: 'abc' }) });
+    check('receipt non-numeric amount rejected (no NaN poison)', () => assert.strictEqual(badAmount.status, 400));
+    const emptyReceipt = await fetch(base + '/api/receipt', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    check('empty receipt rejected', () => assert.strictEqual(emptyReceipt.status, 400));
+    const wrongMethod = await fetch(base + '/api/demo/load');
+    check('wrong method on POST route is 405', () => assert.strictEqual(wrongMethod.status, 405));
+    const wrongMethod2 = await fetch(base + '/api/status', { method: 'DELETE' });
+    check('wrong method on GET route is 405', () => assert.strictEqual(wrongMethod2.status, 405));
+    const oversize = await fetch(base + '/api/ingest', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'x'.repeat(13e6) }) });
+    check('oversize ingest is 413, not a dropped connection', () => assert.strictEqual(oversize.status, 413));
+    await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
+    const decide = (decision) => fetch(`${base}/api/leaks/${top.id}/decision`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }) }).then((r) => r.json());
+    await decide('approved');
+    const un = await decide('rejected');
+    const re = await decide('approved');
+    check('approve-reject-approve does not double-count saved total', () => {
+      assert.strictEqual(un.analysis.savedMonthly, 0);
+      assert.strictEqual(re.analysis.savedMonthly, top.monthly);
+      assert.strictEqual(re.analysis.savedTotal, top.monthly);
+    });
+    await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
+    const emptyAsk = await (await fetch(base + '/api/ask', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Where did my money go?' }) })).json();
+    check('ask with no data answers gracefully', () => assert(/No spending/.test(emptyAsk.answer)));
+    // --- QA round 2 regressions (post-reskin) ---
+    check('ingest rejects absurd amounts', () => {
+      assert.strictEqual(parseIngest('2026-12-01,Huge,-999999999999,other').length, 0);
+      assert.strictEqual(parseIngest('2026-12-01,Normal,-99.99,other').length, 1);
+    });
+    const garbageReceipt = await fetch(base + '/api/receipt', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAA' }) });
+    check('receipt with fake image bytes rejected', () => assert.strictEqual(garbageReceipt.status, 400));
+    const realPng = await fetch(base + '/api/receipt', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=' }) });
+    check('receipt with real PNG accepted', () => assert.strictEqual(realPng.status, 200));
+    const staticPost = await fetch(base + '/', { method: 'POST', body: '{}' });
+    check('static route rejects POST with 405', () => assert.strictEqual(staticPost.status, 405));
+    const font = await fetch(base + '/fonts/jersey10.woff2');
+    check('fonts served immutable-cached', () => {
+      assert.strictEqual(font.status, 200);
+      assert(/immutable/.test(font.headers.get('cache-control') || ''));
+    });
+    await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
+    const emptyArchive = await fetch(base + '/api/archive', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: true }) });
+    check('archive with no data refused', () => assert.strictEqual(emptyArchive.status, 400));
+    const css = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
+    check('evidence block preserves newlines', () => assert(/\.evidence\{white-space:pre-wrap/.test(css)));
+    const nullBody = await fetch(base + '/api/ingest', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: 'null' });
+    check('JSON null body is not a 500', () => assert(nullBody.status < 500));
+    const badJson = await fetch(base + '/api/ask', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: '{bad' });
+    check('malformed JSON is 400', () => assert.strictEqual(badJson.status, 400));
+    const homeRes = await fetch(base + '/');
+    check('security headers present (CSP, frame deny)', () => {
+      assert(/default-src 'self'/.test(homeRes.headers.get('content-security-policy') || ''));
+      assert.strictEqual(homeRes.headers.get('x-frame-options'), 'DENY');
+    });
+    const traversal = await fetch(base + '/..%2f..%2fserver.js');
+    check('path traversal does not serve source', () => assert.strictEqual(traversal.status, 404));
+    check('mobile leak actions stack (no clipped reject button)', () =>
+      assert(/\.leak-actions\{flex-direction:column\}/.test(css)));
+  } finally {
+    child.kill();
+  }
+}
+
+httpTests().then(() => {
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}).catch((e) => { console.error(e); process.exit(1); });

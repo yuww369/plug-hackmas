@@ -1,0 +1,980 @@
+'use strict';
+/*
+ * PLUG — your money is leaking. PLUG finds it, proves it, and plugs it,
+ * with your approval.
+ *
+ * Fly.io Hackmas 2026 entry by yuww369. Zero dependencies, Node >= 18.
+ * Lightweight by design: deterministic leak engine + cashflow forecast,
+ * runs in seconds on a CPU-only Sprite. No API key ever enters this
+ * process: external services are reached through Sprites connector
+ * gateways with no Authorization header. Every connector status shown
+ * in the UI is honest: LIVE only when discovery found a gateway.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
+
+const PORT = Number(process.env.PORT || 8080);
+const ROOT = __dirname;
+const PUBLIC = path.join(ROOT, 'public');
+const DATA = path.join(ROOT, 'data');
+const STATE_FILE = path.join(DATA, 'state.json');
+const ARCHIVE_DIR = path.join(DATA, 'archive');
+const RECEIPT_DIR = path.join(DATA, 'receipts');
+
+/* Hard caps: a public demo must survive hostile input. Every bound here
+ * was set from a stress finding (unbounded ingest, patrol spam, receipt
+ * disk-fill, forecast series bombs). */
+const MAX_TRANSACTIONS = 20000;   // total stored
+const MAX_INGEST_LINES = 10000;   // per paste
+const MAX_LEAKS_RETURNED = 100;   // top leaks by monthly impact
+const MAX_AMOUNT = 1e7;
+const MAX_BODY = 12e6;
+const clean = (v, max) => String(v == null ? '' : v)
+  .replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+function saneDate(d) {
+  if (!validDate(d)) return false;
+  const t = new Date(d + 'T00:00:00Z').getTime();
+  const now = Date.now();
+  return t <= now + 366 * 864e5 && t >= now - 50 * 366 * 864e5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Connectors: Sprites discovery first, env gateway URL as fallback.   */
+/* ------------------------------------------------------------------ */
+const CONNECTOR_DEFS = [
+  { name: 'box', env: 'BOX_GATEWAY_URL', role: 'Archive monthly report + receipt evidence (file id shown)' },
+  { name: 'pinecone', env: 'PINECONE_GATEWAY_URL', role: 'Long-term memory: decisions, plugged leaks, total saved' },
+  { name: 'deepgram', env: 'DEEPGRAM_GATEWAY_URL', role: 'Voice note in (STT), morning briefing out (TTS)' },
+  { name: 'gemini', env: 'GEMINI_GATEWAY_URL', role: 'Receipt OCR + negotiation draft polish (model connector)' },
+  { name: 'openrouter', env: 'OPENROUTER_GATEWAY_URL', role: 'Model connector, alternative' },
+  { name: 'workos', env: 'WORKOS_GATEWAY_URL', role: 'Optional sign-in; guest mode always works' },
+];
+const connectors = {};
+for (const d of CONNECTOR_DEFS) {
+  connectors[d.name] = { name: d.name, role: d.role, status: 'demo', gateway: null, source: 'local fallback' };
+}
+function discoverOne(def) {
+  return new Promise((resolve) => {
+    const envUrl = process.env[def.env];
+    if (envUrl) {
+      connectors[def.name] = { name: def.name, role: def.role, status: 'live', gateway: envUrl.replace(/\/$/, ''), source: 'env gateway URL' };
+      return resolve();
+    }
+    execFile('sprite-env', ['connectors', 'find', def.name], { timeout: 8000 }, (err, stdout) => {
+      if (!err && stdout) {
+        try {
+          const j = JSON.parse(stdout);
+          const c = j.connector || j;
+          const gw = c.gateway_base_url || c.gatewayBaseUrl || j.gateway_base_url;
+          const match = j.match || c.match || c.status;
+          if (gw && (match === 'connected' || match === undefined)) {
+            connectors[def.name] = { name: def.name, role: def.role, status: 'live', gateway: String(gw).replace(/\/$/, ''), source: 'sprite-env discovery' };
+          }
+        } catch (_) { /* stay demo, honestly */ }
+      }
+      resolve();
+    });
+  });
+}
+async function discoverConnectors() {
+  await Promise.all(CONNECTOR_DEFS.map(discoverOne));
+  return connectorStatus();
+}
+function connectorStatus() {
+  return CONNECTOR_DEFS.map((d) => {
+    const c = connectors[d.name];
+    return { name: c.name, role: c.role, status: c.status, source: c.source };
+  });
+}
+// Deliberately NO Authorization header: the Sprites gateway identifies
+// this Sprite and attaches the stored key outside the Sprite.
+async function gatewayCall(name, p, opts = {}) {
+  const c = connectors[name];
+  if (!c || c.status !== 'live' || !c.gateway) throw new Error(name + ' connector not live');
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), opts.timeout || 12000);
+  try {
+    return await fetch(c.gateway + p, { ...opts, signal: ctrl.signal, headers: { ...(opts.headers || {}) } });
+  } finally { clearTimeout(t); }
+}
+
+/* ------------------------------------------------------------------ */
+/* State                                                               */
+/* ------------------------------------------------------------------ */
+function defaultState() {
+  return {
+    transactions: [], source: null, openingBalance: 2500,
+    decisions: {}, // leakId -> {decision, at, monthly}
+    savedMonthly: 0, savedTotal: 0,
+    archives: [], patrols: [], receipts: [], memoryLog: [],
+  };
+}
+function loadState() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    const s = defaultState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return s;
+    s.transactions = (Array.isArray(raw.transactions) ? raw.transactions : [])
+      .filter((t) => t && typeof t === 'object' && typeof t.name === 'string' && t.name &&
+        Number.isFinite(t.amount) && Math.abs(t.amount) <= MAX_AMOUNT && saneDate(t.date))
+      .slice(-MAX_TRANSACTIONS)
+      .map((t) => ({ id: clean(t.id, 16) || crypto.randomUUID().slice(0, 8),
+        date: t.date, name: clean(t.name, 120), amount: Math.round(t.amount * 100) / 100,
+        category: clean(t.category, 40) || 'other', note: clean(t.note, 200) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    s.source = typeof raw.source === 'string' ? clean(raw.source, 80) : null;
+    if (Number.isFinite(raw.openingBalance)) {
+      s.openingBalance = Math.max(-MAX_AMOUNT, Math.min(MAX_AMOUNT, raw.openingBalance));
+    }
+    if (raw.decisions && typeof raw.decisions === 'object' && !Array.isArray(raw.decisions)) {
+      for (const [k, v] of Object.entries(raw.decisions).slice(0, 500)) {
+        if (/^[\w-]+$/.test(k) && v && ['approved', 'rejected'].includes(v.decision)) {
+          s.decisions[k] = { decision: v.decision, at: clean(v.at, 40),
+            monthly: Number.isFinite(v.monthly) ? Math.max(0, Math.min(MAX_AMOUNT, v.monthly)) : 0 };
+        }
+      }
+    }
+    for (const k of ['savedMonthly', 'savedTotal']) {
+      if (Number.isFinite(raw[k])) s[k] = Math.max(0, Math.min(1e9, raw[k]));
+    }
+    const arr = (v, n) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').slice(-n) : []);
+    s.archives = arr(raw.archives, 50);
+    s.patrols = arr(raw.patrols, 50);
+    s.receipts = arr(raw.receipts, 100);
+    s.memoryLog = arr(raw.memoryLog, 200);
+    return s;
+  } catch (_) { return defaultState(); }
+}
+function validDate(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return false;
+  const dt = new Date(d + 'T00:00:00Z');
+  return !isNaN(dt) && dt.toISOString().slice(0, 10) === d;
+}
+function trimState(s) {
+  if (s.transactions.length > MAX_TRANSACTIONS) {
+    s.transactions = s.transactions.slice(-MAX_TRANSACTIONS);
+  }
+  s.patrols = s.patrols.slice(-50);
+  s.archives = s.archives.slice(-50);
+  s.receipts = s.receipts.slice(-100);
+  s.memoryLog = s.memoryLog.slice(-200);
+}
+function saveState(s) {
+  trimState(s);
+  try {
+    fs.mkdirSync(DATA, { recursive: true });
+    const tmp = STATE_FILE + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, JSON.stringify(s));
+    fs.renameSync(tmp, STATE_FILE); // atomic: a crash never truncates state
+  } catch (e) {
+    // Disk full / read-only: keep serving from memory, never crash a request.
+    console.error('saveState failed:', e.message);
+  }
+}
+let state = loadState();
+
+/* ------------------------------------------------------------------ */
+/* Demo dataset: one realistic household, three months, USD.           */
+/* Dates are generated relative to today so the forecast always lands  */
+/* before a real next payday.                                          */
+/* ------------------------------------------------------------------ */
+function iso(d) { return d.toISOString().slice(0, 10); }
+function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); }
+function demoTransactions() {
+  const tx = [];
+  const add = (days, name, amount, category, note) =>
+    tx.push({ id: crypto.randomUUID().slice(0, 8), date: daysAgo(days), name, amount, category, note: note || '' });
+  // Income: salary every ~30 days, next payday in 12 days.
+  for (const d of [72, 42, 12]) add(d, 'Salary — Northwind Studio', 3200, 'income', 'monthly salary');
+  // Rent + essentials
+  for (const d of [70, 40, 10]) add(d, 'Rent', -1100, 'housing', '');
+  for (const d of [69, 39, 9]) add(d, 'Savings transfer', -650, 'savings', 'automatic');
+  for (const d of [52, 22, 3]) add(d, 'Dining out', -84.5, 'dining', '');
+  for (const d of [47, 17]) add(d, 'Pharmacy', -36.2, 'health', '');
+  for (const d of [68, 38, 8]) add(d, 'Groceries — Market Basket', -212.4, 'groceries', '');
+  for (const d of [60, 30, 2]) add(d, 'Groceries — Market Basket', -186.9, 'groceries', '');
+  for (const d of [55, 25]) add(d, 'Transit pass', -75, 'transport', '');
+  add(5, 'Transit pass', -75, 'transport', '');
+  // Utilities: electricity spikes in the latest month
+  add(66, 'City Electric', -86.2, 'utilities', '');
+  add(36, 'City Electric', -92.4, 'utilities', '');
+  add(6, 'City Electric', -148.7, 'utilities', 'estimated reading');
+  // Internet price increase
+  add(64, 'FiberNet Internet', -59.99, 'utilities', '');
+  add(34, 'FiberNet Internet', -59.99, 'utilities', '');
+  add(4, 'FiberNet Internet', -79.99, 'utilities', 'promo ended');
+  // Subscriptions
+  for (const [d, a] of [[63, -12.99], [33, -12.99], [3, -15.49]]) add(d, 'StreamFlix', a, 'streaming', 'watched weekly');
+  for (const d of [61, 31, 1]) add(d, 'CineMax+', -13.99, 'streaming', 'last used 58 days ago');
+  for (const d of [62, 32, 2]) add(d, 'GymFit Club', -49, 'fitness', 'last visit 74 days ago');
+  for (const d of [59, 29]) add(d, 'CloudVault 2TB', -9.99, 'cloud storage', 'photos backup');
+  add(0, 'CloudVault 2TB', -9.99, 'cloud storage', 'photos backup');
+  for (const d of [58, 28]) add(d, 'DrivePlus 2TB', -9.99, 'cloud storage', 'last used 91 days ago');
+  add(0, 'DrivePlus 2TB', -9.99, 'cloud storage', 'last used 91 days ago');
+  for (const d of [57, 27]) add(d, 'MusicWave', -10.99, 'music', 'used daily');
+  add(0, 'MusicWave', -10.99, 'music', 'used daily');
+  // Phone: second line nobody uses
+  for (const d of [65, 35, 5]) add(d, 'Mobile — main line', -45, 'phone', '');
+  for (const d of [65, 35, 5]) add(d, 'Mobile — spare line', -25, 'phone', 'last used 120 days ago');
+  // Trial about to convert
+  add(11, 'DesignPro trial', 0, 'software', 'free trial ends in 3 days, then $24.99/month');
+  // Credit card interest
+  for (const d of [50, 20]) add(d, 'Card interest charge', -38.2, 'interest', 'APR 24.99%');
+  add(1, 'Card interest charge', -38.2, 'interest', 'APR 24.99%');
+  // Small recurring: coffee 18x in the last 30 days
+  for (let i = 0; i < 18; i++) add(1 + i, 'Daily Grind Coffee', -6.5, 'coffee', '');
+  for (let i = 0; i < 6; i++) add(32 + i * 4, 'Daily Grind Coffee', -6.5, 'coffee', '');
+  // Food delivery fees
+  for (let i = 0; i < 9; i++) add(2 + i * 3, 'FoodDash delivery fee', -4.99, 'delivery fees', '');
+  return tx.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* ------------------------------------------------------------------ */
+/* Leak engine (deterministic, evidence-backed)                        */
+/* ------------------------------------------------------------------ */
+const money = (n) => Math.round(n * 100) / 100;
+function median(a) { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; }
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+function analyze(transactions, decisions) {
+  transactions = [...transactions].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const expenses = transactions.filter((t) => t.amount < 0);
+  const byName = new Map();
+  for (const t of expenses) {
+    if (!byName.has(t.name)) byName.set(t.name, []);
+    byName.get(t.name).push(t);
+  }
+  const leaks = [];
+  const push = (l) => {
+    // Hash suffix: "Gym Fit!" and "Gym Fit?" slugify identically and would
+    // otherwise share one decision slot.
+    l.id = slug(l.kind + '-' + l.merchant) + '-' +
+      crypto.createHash('sha1').update(l.kind + '|' + l.merchant).digest('hex').slice(0, 6);
+    l.monthly = money(l.monthly);
+    l.yearly = money(l.monthly * 12);
+    l.decision = decisions[l.id] ? decisions[l.id].decision : null;
+    leaks.push(l);
+  };
+  const lastUsedDays = (t) => {
+    const m = /last (?:used|visit) (\d+) days ago/i.exec(t.note || '');
+    return m ? Number(m[1]) : null;
+  };
+
+  // 1) Forgotten subscriptions / unused recurring charges
+  for (const [name, list] of byName) {
+    const latest = list[list.length - 1];
+    const unused = lastUsedDays(latest);
+    if (list.length >= 2 && unused !== null && unused >= 45) {
+      push({
+        kind: 'forgotten', merchant: name, monthly: Math.abs(latest.amount), confidence: 0.92,
+        title: `${name} — paid monthly, unused for ${unused} days`,
+        evidence: list.slice(-3).map((t) => `${t.date}  ${name}  -$${Math.abs(t.amount).toFixed(2)}`).join('\n') +
+          `\nNote on file: ${latest.note}`,
+        recommendation: `Cancel ${name}. You can resubscribe in two minutes if you ever miss it.`,
+        action: { type: 'cancel-reminder', label: 'Prepare cancellation',
+          draft: `Hi ${name} team,\n\nPlease cancel my subscription effective at the end of the current billing period and confirm by email. I have not used the service in ${unused} days.\n\nThank you.` },
+      });
+    }
+  }
+
+  // 2) Duplicate subscriptions in the same category (keep the used one)
+  const subCats = ['streaming', 'cloud storage', 'music', 'fitness', 'software'];
+  for (const cat of subCats) {
+    const merchants = [...byName.entries()]
+      .filter(([, list]) => list[0].category === cat && list.length >= 2)
+      .map(([name, list]) => ({ name, latest: list[list.length - 1], list }));
+    if (merchants.length < 2) continue;
+    const scored = merchants.map((m) => ({
+      ...m,
+      used: /used daily|watched weekly|backup/i.test(m.latest.note || '') ? 2
+        : (lastUsedDays(m.latest) !== null ? 0 : 1),
+    })).sort((a, b) => b.used - a.used || Math.abs(a.latest.amount) - Math.abs(b.latest.amount));
+    for (const dup of scored.slice(1)) {
+      if (leaks.some((l) => l.merchant === dup.name)) continue; // already flagged forgotten
+      push({
+        kind: 'duplicate', merchant: dup.name, monthly: Math.abs(dup.latest.amount), confidence: 0.85,
+        title: `${dup.name} duplicates ${scored[0].name} (${cat})`,
+        evidence: merchants.map((m) => `${m.name}: -$${Math.abs(m.latest.amount).toFixed(2)}/month (${m.latest.note || 'no usage note'})`).join('\n'),
+        recommendation: `Keep ${scored[0].name}, cancel ${dup.name}. Two ${cat} subscriptions, one household.`,
+        action: { type: 'cancel-reminder', label: 'Prepare cancellation',
+          draft: `Hi ${dup.name} team,\n\nPlease cancel my subscription effective at the end of the current billing period and confirm by email.\n\nThank you.` },
+      });
+    }
+  }
+
+  // 3) Price increases on recurring charges
+  for (const [name, list] of byName) {
+    if (list.length < 3) continue;
+    const amounts = list.map((t) => Math.abs(t.amount));
+    const prev = median(amounts.slice(0, -1));
+    const latest = amounts[amounts.length - 1];
+    // Utility spikes are handled by the bill-spike rule; never double-count.
+    if (list[0].category === 'utilities' && prev > 0 && latest > prev * 1.35) continue;
+    if (prev > 0 && latest > prev * 1.15 && latest - prev >= 1) {
+      if (leaks.some((l) => l.merchant === name && l.kind === 'forgotten')) continue;
+      push({
+        kind: 'price-increase', merchant: name, monthly: latest - prev, confidence: 0.88,
+        title: `${name} quietly raised its price`,
+        evidence: list.slice(-3).map((t) => `${t.date}  ${name}  -$${Math.abs(t.amount).toFixed(2)}${t.note ? '  (' + t.note + ')' : ''}`).join('\n'),
+        recommendation: `Ask ${name} to restore the old price of $${prev.toFixed(2)} or match a competitor. Loyal customers should not pay the penalty rate.`,
+        action: { type: 'negotiation', label: 'Prepare negotiation message',
+          draft: `Hi ${name} team,\n\nMy bill rose from $${prev.toFixed(2)} to $${latest.toFixed(2)} per month. I have been a steady customer and I would like the previous rate restored, or your best loyalty offer. Otherwise I will move to a competitor this month.\n\nPlease let me know what you can do.` },
+      });
+    }
+  }
+
+  // 4) Utility spikes vs own history
+  for (const [name, list] of byName) {
+    if (list[0].category !== 'utilities' || list.length < 3) continue;
+    const amounts = list.map((t) => Math.abs(t.amount));
+    const base = median(amounts.slice(0, -1));
+    const latest = amounts[amounts.length - 1];
+    if (base > 0 && latest > base * 1.35) {
+      push({
+        kind: 'bill-spike', merchant: name, monthly: latest - base, confidence: 0.8,
+        title: `${name} spiked ${Math.round((latest / base - 1) * 100)}% above your normal bill`,
+        evidence: list.slice(-6).map((t) => `${t.date}  ${name}  -$${Math.abs(t.amount).toFixed(2)}${t.note ? '  (' + t.note + ')' : ''}`).join('\n'),
+        recommendation: `Challenge the reading and ask for a re-bill based on actual usage. Estimated readings are the usual culprit.`,
+        action: { type: 'negotiation', label: 'Prepare dispute message',
+          draft: `Hi ${name} team,\n\nMy latest bill is $${latest.toFixed(2)}, against a normal $${base.toFixed(2)}. Please verify the meter reading, explain the increase, and re-bill if the reading was estimated.\n\nThank you.` },
+      });
+    }
+  }
+
+  // 5) Small frequent charges that quietly add up
+  const cutoff = Date.now() - 30 * 864e5;
+  for (const [name, list] of byName) {
+    const recent = list.filter((t) => new Date(t.date).getTime() >= cutoff);
+    if (recent.length < 9) continue;
+    const avg = recent.reduce((s, t) => s + Math.abs(t.amount), 0) / recent.length;
+    if (avg > 15) continue;
+    const total = recent.reduce((s, t) => s + Math.abs(t.amount), 0);
+    const baseline = 8 * avg; // a sane twice-a-week rhythm
+    if (total - baseline < 10) continue;
+    push({
+      kind: 'small-recurring', merchant: name, monthly: total - baseline, confidence: 0.75,
+      title: `${name}: ${recent.length} small charges added up to $${total.toFixed(2)} this month`,
+      evidence: `${recent.length} charges in 30 days, average $${avg.toFixed(2)}, total $${total.toFixed(2)}.\nFirst: ${recent[0].date}, latest: ${recent[recent.length - 1].date}.`,
+      recommendation: `Cap ${name} at twice a week. Same ritual, $${money(total - baseline).toFixed(2)} a month back in your pocket.`,
+      action: { type: 'habit-cap', label: 'Set a twice-a-week cap',
+        draft: `Personal rule: ${name} on Mondays and Fridays only. PLUG will check in next patrol and report the new total.` },
+    });
+  }
+
+  // 6) High-interest charges
+  for (const [name, list] of byName) {
+    if (list[0].category !== 'interest') continue;
+    const latest = list[list.length - 1];
+    push({
+      kind: 'interest', merchant: name, monthly: Math.abs(latest.amount), confidence: 0.95,
+      title: `${name} is burning $${Math.abs(latest.amount).toFixed(2)} every month`,
+      evidence: list.slice(-3).map((t) => `${t.date}  ${name}  -$${Math.abs(t.amount).toFixed(2)}  (${t.note})`).join('\n'),
+      recommendation: 'Ask for a lower APR or a balance-transfer offer, and aim every plugged leak at this balance first.',
+      action: { type: 'negotiation', label: 'Prepare APR negotiation',
+        draft: `Hi,\n\nI am paying $${Math.abs(latest.amount).toFixed(2)} a month in interest (${latest.note}). I would like a lower APR or a promotional balance-transfer rate. I am comparing offers this week and would prefer to stay.\n\nWhat can you offer?` },
+    });
+  }
+
+  // 7) Trials about to convert
+  for (const t of transactions) {
+    const m = /trial ends in (\d+) days, then \$([\d.]+)\/month/i.exec(t.note || '');
+    if (!m) continue;
+    push({
+      kind: 'trial', merchant: t.name.replace(/ trial$/i, ''), monthly: Number(m[2]), confidence: 0.97,
+      title: `${t.name} converts to $${Number(m[2]).toFixed(2)}/month in ${m[1]} days`,
+      evidence: `${t.date}  ${t.name}  $0.00  (${t.note})`,
+      recommendation: 'Cancel now and keep access until the trial ends. Decide with a clear head, not a surprise charge.',
+      action: { type: 'cancel-reminder', label: 'Prepare trial cancellation',
+        draft: `Reminder set: cancel ${t.name} before day ${m[1]} to avoid the $${Number(m[2]).toFixed(2)}/month conversion. Access normally continues until the trial end date.` },
+    });
+  }
+
+  leaks.sort((a, b) => b.monthly - a.monthly);
+  const open = leaks.filter((l) => l.decision !== 'rejected');
+  const plugged = leaks.filter((l) => l.decision === 'approved');
+  return {
+    leaks: leaks.slice(0, MAX_LEAKS_RETURNED),
+    leaksTotal: leaks.length,
+    totalLeakingMonthly: money(open.filter((l) => l.decision !== 'approved').reduce((s, l) => s + l.monthly, 0)),
+    totalLeakingYearly: money(open.filter((l) => l.decision !== 'approved').reduce((s, l) => s + l.monthly, 0) * 12),
+    pluggedMonthly: money(plugged.reduce((s, l) => s + l.monthly, 0)),
+    biggest: leaks.find((l) => !l.decision) || null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Cashflow forecast to next payday                                    */
+/* ------------------------------------------------------------------ */
+function forecast(transactions, openingBalance, pluggedMonthly) {
+  const balance = money(openingBalance + transactions.reduce((s, t) => s + t.amount, 0));
+  const salaries = transactions.filter((t) => t.category === 'income').sort((a, b) => a.date.localeCompare(b.date));
+  const salary = salaries.length ? salaries[salaries.length - 1].amount : 0;
+  const lastPay = salaries.length ? new Date(salaries[salaries.length - 1].date) : new Date();
+  const nextPay = new Date(lastPay); nextPay.setDate(nextPay.getDate() + 30);
+  // A salary dated 9999-12-31 once produced a 2.9M-point, 177MB series.
+  // Clamp the horizon: payday is never more than ~2 months out.
+  const horizon = new Date(Date.now() + 62 * 864e5);
+  if (isNaN(nextPay) || nextPay > horizon) nextPay.setTime(Date.now() + 30 * 864e5);
+  let guard = 0;
+  while (nextPay <= new Date() && guard++ < 40) nextPay.setDate(nextPay.getDate() + 30);
+  const days = Math.min(62, Math.max(1, Math.ceil((nextPay - new Date()) / 864e5)));
+
+  // Recurring monthly commitments (merchant seen >=2 times, monthly-ish)
+  const byName = new Map();
+  for (const t of transactions.filter((x) => x.amount < 0)) {
+    if (!byName.has(t.name)) byName.set(t.name, []);
+    byName.get(t.name).push(t);
+  }
+  let commitments = 0;
+  for (const [, list] of byName) {
+    if (list.length >= 2 && list.length <= 6) commitments += Math.abs(list[list.length - 1].amount);
+  }
+  // Daily discretionary burn from the last 30 days (non-recurring-ish)
+  const cutoff = Date.now() - 30 * 864e5;
+  const recentSpend = transactions
+    .filter((t) => t.amount < 0 && new Date(t.date).getTime() >= cutoff)
+    .reduce((s, t) => s + Math.abs(t.amount), 0);
+  const dailyBurn = Math.max(0, (recentSpend - commitments) / 30);
+
+  const series = [];
+  let bal = balance, balPlugged = balance, low = { day: 0, balance }, lowPlugged = { day: 0, balance };
+  for (let d = 1; d <= days; d++) {
+    const due = commitments / 30; // spread commitments across the month
+    bal = money(bal - due - dailyBurn);
+    balPlugged = money(balPlugged - due - dailyBurn + pluggedMonthly / 30);
+    const date = new Date(); date.setDate(date.getDate() + d);
+    series.push({ date: iso(date), balance: bal, plugged: balPlugged });
+    if (bal < low.balance) low = { day: d, balance: bal, date: iso(date) };
+    if (balPlugged < lowPlugged.balance) lowPlugged = { day: d, balance: balPlugged, date: iso(date) };
+  }
+  return {
+    balance, salary, nextPayday: iso(nextPay), daysToPayday: days,
+    monthlyCommitments: money(commitments), dailyBurn: money(dailyBurn),
+    projectedAtPayday: bal, projectedPlugged: balPlugged,
+    lowPoint: low, lowPointPlugged: lowPlugged, series,
+  };
+}
+
+function fullAnalysis() {
+  const a = analyze(state.transactions, state.decisions);
+  const f = forecast(state.transactions, state.openingBalance, a.pluggedMonthly + a.totalLeakingMonthly);
+  const byCategory = {};
+  const cutoff = Date.now() - 30 * 864e5;
+  for (const t of state.transactions) {
+    if (t.amount < 0 && new Date(t.date).getTime() >= cutoff) {
+      byCategory[t.category] = money((byCategory[t.category] || 0) + Math.abs(t.amount));
+    }
+  }
+  const topCats = Object.fromEntries(Object.entries(byCategory)
+    .sort((x, y) => y[1] - x[1]).slice(0, 50));
+  const out = { ...a, forecast: f, byCategory: topCats, savedMonthly: state.savedMonthly, savedTotal: state.savedTotal,
+    transactionCount: state.transactions.length, source: state.source };
+  out.briefing = briefingText(out);
+  return out;
+}
+
+const usd = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function briefingText(a) {
+  if (!a.transactionCount) return 'No transactions yet. Load the demo month or paste your own, and I will find where the money leaks.';
+  const top = a.leaks.filter((l) => !l.decision).slice(0, 3)
+    .map((l) => `${l.title}, $${l.monthly.toFixed(2)} a month`).join('. ');
+  return `Good morning. You are leaking ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year. ` +
+    (top ? `Biggest leaks: ${top}. ` : '') +
+    `Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, in ${a.forecast.daysToPayday} days. ` +
+    `Projected balance at payday ${usd(a.forecast.projectedAtPayday)}, or ${usd(a.forecast.projectedPlugged)} if you plug every open leak. ` +
+    `So far you have plugged ${usd(a.savedMonthly)} a month. Nothing moves without your approval.`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Memory + archive (live when connectors are, labelled when not)      */
+/* ------------------------------------------------------------------ */
+function textVector(text) {
+  const v = new Array(32).fill(0);
+  for (const w of String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
+    let h = 0; for (const ch of w) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    v[h % 32] += 1;
+  }
+  const n = Math.hypot(...v) || 1;
+  return v.map((x) => +(x / n).toFixed(4));
+}
+async function remember(record) {
+  state.memoryLog.push({ at: new Date().toISOString(), ...record });
+  if (connectors.pinecone.status !== 'live') {
+    return { mode: 'demo', detail: 'stored in local state (Pinecone connector not live)' };
+  }
+  try {
+    const res = await gatewayCall('pinecone', '/indexes/plug/namespaces/__default__/documents/upsert', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pinecone-api-version': '2026-10' },
+      body: JSON.stringify({ documents: [{ _id: record.id, chunk_text: record.text, title: (record.metadata && record.metadata.kind) || 'decision' }] }),
+      timeout: 15000,
+    });
+    return { mode: 'live', ok: res.ok, detail: 'Pinecone upsert HTTP ' + res.status };
+  } catch (e) { return { mode: 'live', ok: false, detail: 'Pinecone upsert failed: ' + e.message }; }
+}
+
+function monthlyReport(a) {
+  const lines = [
+    'PLUG — monthly money-leak report',
+    'Generated ' + new Date().toISOString(),
+    '',
+    `Leaking: $${a.totalLeakingMonthly.toFixed(2)}/month ($${a.totalLeakingYearly.toFixed(2)}/year)`,
+    `Plugged so far: $${a.savedMonthly.toFixed(2)}/month`,
+    `Balance: $${a.forecast.balance.toFixed(2)} | Next payday: ${a.forecast.nextPayday}`,
+    `Projected at payday: $${a.forecast.projectedAtPayday.toFixed(2)} (plugged scenario: $${a.forecast.projectedPlugged.toFixed(2)})`,
+    '',
+    'Leaks:',
+    ...a.leaks.map((l) => `- [${l.decision || 'open'}] ${l.title} — $${l.monthly.toFixed(2)}/month, confidence ${Math.round(l.confidence * 100)}%`),
+    '',
+    'Briefing:',
+    briefingText(a),
+  ];
+  return lines.join('\n');
+}
+
+async function archiveReport(a) {
+  const report = monthlyReport(a);
+  const name = 'plug-report-' + iso(new Date()) + '.txt';
+  if (connectors.box.status !== 'live') {
+    try {
+      fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
+      fs.writeFileSync(path.join(ARCHIVE_DIR, name), report);
+    } catch (e) {
+      return { mode: 'demo', ok: false, file: name,
+        detail: 'Local archive failed (disk): ' + e.message };
+    }
+    return { mode: 'demo', file: name, detail: 'DEMO archive on local disk (Box connector not live)' };
+  }
+  try {
+    const form = new FormData();
+    form.append('attributes', JSON.stringify({ name, parent: { id: '0' } }));
+    form.append('file', new Blob([report], { type: 'text/plain' }), name);
+    const res = await gatewayCall('box', '/upload/files/content', { method: 'POST', body: form, timeout: 30000 });
+    const j = await res.json().catch(() => ({}));
+    const entry = j.entries && j.entries[0];
+    if (!res.ok || !entry) return { mode: 'live', ok: false, detail: 'Box upload HTTP ' + res.status };
+    return { mode: 'live', ok: true, fileId: entry.id, file: name, detail: 'Archived to Box via connector gateway' };
+  } catch (e) { return { mode: 'live', ok: false, detail: 'Box upload failed: ' + e.message }; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ingest parsing                                                      */
+/* ------------------------------------------------------------------ */
+function parseIngest(text) {
+  const out = [];
+  const lines = String(text).slice(0, 2e6).split(/\r?\n/).slice(0, MAX_INGEST_LINES);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.length > 500) continue;
+    if (!line) continue;
+    // CSV: date,name,amount[,category[,note]]
+    let m = /^(\d{4}-\d{2}-\d{2})\s*,\s*([^,]+)\s*,\s*(-?\$?[\d,]+\.?\d*)\s*(?:,\s*([^,]*))?(?:,\s*(.*))?$/.exec(line);
+    if (m) {
+      out.push({ id: crypto.randomUUID().slice(0, 8), date: m[1], name: m[2].trim(),
+        amount: Number(m[3].replace(/[$,]/g, '')), category: (m[4] || 'other').trim() || 'other', note: (m[5] || '').trim() });
+      continue;
+    }
+    // Simple: Name -$12.99  /  Name 12.99
+    m = /^(.+?)\s+(-?\$?[\d,]+\.?\d*)$/.exec(line);
+    if (m) {
+      let amt = Number(m[2].replace(/[$,]/g, ''));
+      if (amt > 0 && !/salary|income|refund/i.test(m[1])) amt = -amt;
+      out.push({ id: crypto.randomUUID().slice(0, 8), date: iso(new Date()), name: m[1].trim(),
+        amount: amt, category: /salary|income/i.test(m[1]) ? 'income' : 'other', note: '' });
+    }
+  }
+  // Sanity cap: a household transaction beyond $10M is a typo or an attack,
+  // and one such row would poison every total and the forecast.
+  return out.filter((t) => t.name && Number.isFinite(t.amount) &&
+    Math.abs(t.amount) <= MAX_AMOUNT && saneDate(t.date))
+    .map((t) => ({ ...t, name: clean(t.name, 120), amount: money(t.amount),
+      category: clean(t.category, 40) || 'other', note: clean(t.note, 200) }))
+    .filter((t) => t.name);
+}
+
+/* ------------------------------------------------------------------ */
+/* HTTP                                                                */
+/* ------------------------------------------------------------------ */
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; " +
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src data: blob:; " +
+    "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+};
+function send(res, code, body, type, extraHeaders) {
+  if (res.writableEnded || res.destroyed) return;
+  const data = type ? body : JSON.stringify(body);
+  try {
+    res.writeHead(code, { 'Content-Type': type || 'application/json', 'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS, ...(extraHeaders || {}) });
+    res.end(res.req && res.req.method === 'HEAD' ? undefined : data);
+  } catch (_) { /* client vanished mid-response */ }
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let buf = '', tooBig = false, done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const timer = setTimeout(() => finish({ __timeout: true }), 20000);
+    timer.unref();
+    req.on('data', (c) => {
+      if (tooBig) return;
+      buf += c;
+      if (buf.length > MAX_BODY) { tooBig = true; buf = ''; }
+    });
+    req.on('end', () => {
+      clearTimeout(timer);
+      if (tooBig) return finish({ __tooBig: true });
+      if (!buf.trim()) return finish({});
+      try {
+        const v = JSON.parse(buf);
+        // JSON null / "x" / 42 / [] used to 500 handlers reading fields.
+        finish(v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+      } catch (_) { finish({ __badJson: true }); }
+    });
+    req.on('error', () => { clearTimeout(timer); finish({ __badJson: true }); });
+    req.on('aborted', () => { clearTimeout(timer); finish({ __badJson: true }); });
+  });
+}
+
+/* Rate limit: generous for humans, stops scripted DoS of the public demo.
+ * Keyed by socket IP (not spoofable headers). */
+const rateBuckets = new Map();
+function rateLimited(req, bucket, limitPerMin) {
+  const key = bucket + ':' + (req.socket.remoteAddress || 'unknown');
+  const now = Date.now();
+  let b = rateBuckets.get(key);
+  if (!b || now - b.start > 60000) { b = { start: now, count: 0 }; rateBuckets.set(key, b); }
+  if (rateBuckets.size > 10000) rateBuckets.clear();
+  return ++b.count > limitPerMin;
+}
+
+/* Serialize mutations: concurrent approve/reset/ingest/patrol can no
+ * longer interleave across awaits and corrupt saved totals. */
+let mutationQueue = Promise.resolve();
+function withMutation(fn) {
+  const run = mutationQueue.then(fn, fn);
+  mutationQueue = run.then(() => {}, () => {});
+  return run;
+}
+const MUTATING = ['/api/demo/load', '/api/reset', '/api/ingest', '/api/receipt',
+  '/api/archive', '/api/patrol'];
+
+const server = http.createServer(async (req, res) => {
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); }
+  catch (_) { return send(res, 400, { error: 'bad request' }); }
+  const p = url.pathname;
+  if (rateLimited(req, 'all', 3000)) {
+    return send(res, 429, { error: 'Too many requests. Slow down a little.' });
+  }
+  if (['/api/receipt', '/api/archive', '/api/ingest'].includes(p) &&
+      rateLimited(req, 'heavy', 300)) {
+    return send(res, 429, { error: 'Too many heavy requests. Try again in a minute.' });
+  }
+  const isMutating = req.method === 'POST' &&
+    (MUTATING.includes(p) || /^\/api\/leaks\/[\w-]+\/decision$/.test(p));
+  if (isMutating) return withMutation(() => handle(req, res, p));
+  return handle(req, res, p);
+});
+server.headersTimeout = 10000;
+server.requestTimeout = 60000;
+server.keepAliveTimeout = 5000;
+server.maxConnections = 1024;
+server.on('clientError', (err, socket) => {
+  try { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); } catch (_) {}
+});
+
+async function handle(req, res, p) {
+  try {
+    if (p === '/favicon.ico') {
+      return send(res, 200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#ff4fd8"/><path d="M11 6v7M21 6v7M8 13h16v3a8 8 0 0 1-16 0zM16 24v4" stroke="#160d40" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>', 'image/svg+xml');
+    }
+    const POST_ONLY = ['/api/demo/load', '/api/reset', '/api/ingest', '/api/receipt', '/api/archive', '/api/patrol', '/api/ask', '/api/tts', '/api/stt'];
+    const GET_ONLY = ['/api/status', '/api/analysis', '/api/report'];
+    if ((POST_ONLY.includes(p) || /^\/api\/leaks\/[\w-]+\/decision$/.test(p)) && req.method !== 'POST') {
+      return send(res, 405, { error: 'method not allowed — use POST' });
+    }
+    if (GET_ONLY.includes(p) && req.method !== 'GET') {
+      return send(res, 405, { error: 'method not allowed — use GET' });
+    }
+    const FONT_FILES = { '/fonts/jersey10.woff2': 'jersey10.woff2',
+      '/fonts/sometype-400.woff2': 'sometype-400.woff2',
+      '/fonts/sometype-700.woff2': 'sometype-700.woff2' };
+    const isStatic = p === '/' || p === '/index.html' || p === '/style.css' || p === '/app.js' || FONT_FILES[p];
+    if (isStatic && req.method !== 'GET' && req.method !== 'HEAD') {
+      return send(res, 405, { error: 'method not allowed — use GET' });
+    }
+    const staticFile = (file, type, headers) => {
+      try { return send(res, 200, fs.readFileSync(file), type, headers); }
+      catch (_) { return send(res, 404, { error: 'not found' }); }
+    };
+    if (p === '/' || p === '/index.html') {
+      return staticFile(path.join(PUBLIC, 'index.html'), 'text/html; charset=utf-8');
+    }
+    if (p === '/style.css') return staticFile(path.join(PUBLIC, 'style.css'), 'text/css');
+    if (p === '/app.js') return staticFile(path.join(PUBLIC, 'app.js'), 'text/javascript');
+    if (FONT_FILES[p]) {
+      // Fonts never change under the same name: cache hard, saves a round
+      // trip on every visit (HTML/CSS/JS stay no-store so reskins land).
+      return staticFile(path.join(PUBLIC, 'fonts', FONT_FILES[p]), 'font/woff2',
+        { 'Cache-Control': 'public, max-age=31536000, immutable' });
+    }
+
+    if (p === '/api/status') {
+      return send(res, 200, {
+        app: 'PLUG', author: 'yuww369',
+        tagline: 'Your money is leaking. PLUG finds it, proves it, and plugs it — with your approval.',
+        connectors: connectorStatus(),
+        zeroKey: 'No API key lives in this Sprite. Connector gateways attach keys outside the Sprite.',
+        transactionCount: state.transactions.length, source: state.source,
+        savedMonthly: state.savedMonthly, savedTotal: state.savedTotal,
+      });
+    }
+    if (p === '/api/analysis') return send(res, 200, fullAnalysis());
+
+    if (p === '/api/demo/load' && req.method === 'POST') {
+      state.transactions = demoTransactions();
+      state.source = 'demo month (built-in realistic dataset)';
+      state.decisions = {}; state.savedMonthly = 0; state.savedTotal = 0;
+      saveState(state);
+      return send(res, 200, fullAnalysis());
+    }
+    if (p === '/api/reset' && req.method === 'POST') {
+      state = defaultState(); saveState(state);
+      return send(res, 200, fullAnalysis());
+    }
+    if (p === '/api/ingest' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      if (body.__tooBig) return send(res, 413, { error: 'Input too large. Paste a smaller export.' });
+      const tx = parseIngest(body.text || '');
+      if (!tx.length) return send(res, 400, { error: 'No transactions parsed. Use CSV lines: 2026-12-01,StreamFlix,-15.49,streaming' });
+      if (state.transactions.length + tx.length > MAX_TRANSACTIONS) {
+        return send(res, 413, { error: `That would exceed ${MAX_TRANSACTIONS} stored transactions. Reset or paste a smaller export.` });
+      }
+      state.transactions = state.transactions.concat(tx).sort((a, b) => a.date.localeCompare(b.date));
+      state.source = 'pasted by you';
+      saveState(state);
+      return send(res, 200, { added: tx.length, analysis: fullAnalysis() });
+    }
+    if (p === '/api/receipt' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      if (body.__tooBig) return send(res, 413, { error: 'Receipt image too large (max ~9 MB).' });
+      const manualAmount = body.amount === undefined || body.amount === null || body.amount === '' ? null : Number(body.amount);
+      if (manualAmount !== null && (!Number.isFinite(manualAmount) || manualAmount <= 0 || manualAmount > 1e7)) {
+        return send(res, 400, { error: 'Receipt amount must be a positive, sane number.' });
+      }
+      if (manualAmount !== null && !String(body.merchant || '').trim()) {
+        return send(res, 400, { error: 'Receipt merchant is required with an amount.' });
+      }
+      if (body.date && !saneDate(body.date)) return send(res, 400, { error: 'Receipt date must be a real YYYY-MM-DD date.' });
+      // Validate the actual image bytes, not just the claimed MIME type:
+      // "data:image/png;base64,AAAA" is not a receipt photo.
+      let imageBuf = null, imageExt = null;
+      if (typeof body.dataUrl === 'string' &&
+          /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/.test(body.dataUrl)) {
+        const buf = Buffer.from(body.dataUrl.split(',')[1] || '', 'base64');
+        if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+          imageBuf = buf; imageExt = 'png';
+        } else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+          imageBuf = buf; imageExt = 'jpg';
+        } else if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' &&
+                   buf.toString('ascii', 8, 12) === 'WEBP') {
+          imageBuf = buf; imageExt = 'webp';
+        }
+      }
+      const hasImage = !!imageBuf;
+      if (body.dataUrl && !hasImage && manualAmount === null) {
+        return send(res, 400, { error: 'That file is not a readable PNG, JPEG, or WebP receipt photo.' });
+      }
+      if (!hasImage && manualAmount === null) {
+        return send(res, 400, { error: 'Add a receipt photo, or a merchant and amount.' });
+      }
+      let ocr = { mode: 'demo', detail: 'OCR not live (model connector not connected). Receipt stored; add the amount manually.' };
+      let stored = null;
+      if (hasImage) {
+        fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+        const ext = imageExt;
+        stored = 'receipt-' + crypto.randomUUID() + '.' + ext;
+        fs.writeFileSync(path.join(RECEIPT_DIR, stored), imageBuf);
+        // Disk-fill guard: keep only the newest 50 receipt files.
+        try {
+          const files = fs.readdirSync(RECEIPT_DIR)
+            .map((f) => ({ f, t: fs.statSync(path.join(RECEIPT_DIR, f)).mtimeMs }))
+            .sort((a, b) => b.t - a.t);
+          for (const old of files.slice(50)) fs.unlinkSync(path.join(RECEIPT_DIR, old.f));
+        } catch (_) {}
+        if (connectors.gemini.status === 'live') {
+          try {
+            const r = await gatewayCall('gemini', '/v1beta/models/gemini-2.0-flash:generateContent', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 20000,
+              body: JSON.stringify({ contents: [{ parts: [
+                { text: 'Extract merchant, total amount in USD, and date from this receipt. Reply JSON only: {"merchant":"","amount":0,"date":"YYYY-MM-DD"}' },
+                { inline_data: { mime_type: 'image/' + (ext === 'png' ? 'png' : 'jpeg'), data: body.dataUrl.split(',')[1] } },
+              ] }] }),
+            });
+            const j = await r.json().catch(() => ({}));
+            const text = j.candidates && j.candidates[0] && j.candidates[0].content.parts.map((x) => x.text).join('');
+            const parsed = text ? JSON.parse(text.replace(/```json|```/g, '')) : null;
+            const ocrAmount = parsed ? Number(parsed.amount) : NaN;
+            if (parsed && parsed.merchant && Number.isFinite(ocrAmount) && ocrAmount > 0 && ocrAmount <= 1e7) {
+              ocr = { mode: 'live', detail: 'OCR via Gemini connector', parsed };
+              state.transactions.push({ id: crypto.randomUUID().slice(0, 8),
+                date: saneDate(parsed.date) ? parsed.date : iso(new Date()),
+                name: clean(parsed.merchant, 120) || 'Receipt',
+                amount: -ocrAmount, category: 'receipt', note: 'from receipt OCR' });
+            } else ocr = { mode: 'live', ok: false, detail: 'OCR returned no parseable result' };
+          } catch (e) { ocr = { mode: 'live', ok: false, detail: 'OCR failed: ' + e.message }; }
+        }
+      }
+      if (manualAmount !== null) {
+        state.transactions.push({ id: crypto.randomUUID().slice(0, 8), date: body.date || iso(new Date()),
+          name: clean(body.merchant, 120), amount: -manualAmount,
+          category: clean(body.category, 40) || 'receipt', note: 'receipt added manually' });
+        ocr = { ...ocr, manual: true };
+      }
+      state.receipts.push({ at: new Date().toISOString(), file: stored, ocr: ocr.mode });
+      saveState(state);
+      return send(res, 200, { stored, ocr, analysis: fullAnalysis() });
+    }
+
+    const decisionMatch = /^\/api\/leaks\/([\w-]+)\/decision$/.exec(p);
+    if (decisionMatch && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      const a = analyze(state.transactions, state.decisions);
+      const leak = a.leaks.find((l) => l.id === decisionMatch[1]);
+      if (!leak) return send(res, 404, { error: 'leak not found' });
+      if (!['approved', 'rejected'].includes(body.decision)) return send(res, 400, { error: 'decision must be approved or rejected' });
+      const beforeMonthly = state.savedMonthly;
+      state.decisions[leak.id] = { decision: body.decision, at: new Date().toISOString(), monthly: leak.monthly };
+      // Recompute from the leak engine itself: saved totals can never drift
+      // from reality, whatever sequence of approve/reject/undo arrived.
+      const truth = analyze(state.transactions, state.decisions);
+      state.savedMonthly = truth.pluggedMonthly;
+      state.savedTotal = money(Math.max(0,
+        state.savedTotal + (state.savedMonthly - beforeMonthly)));
+      const mem = await remember({
+        id: 'decision-' + leak.id + '-' + Date.now(),
+        text: `${body.decision} ${leak.title} saves ${leak.monthly} per month`,
+        metadata: { leak: leak.id, decision: body.decision, monthly: leak.monthly },
+      });
+      saveState(state);
+      return send(res, 200, { leak: leak.id, decision: body.decision, memory: mem, analysis: fullAnalysis() });
+    }
+
+    if (p === '/api/archive' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      if (body.confirm !== true) return send(res, 400, { error: 'Archive needs your explicit approval (confirm: true).' });
+      if (!state.transactions.length) return send(res, 400, { error: 'Nothing to archive yet. Load the demo month or paste transactions first.' });
+      const result = await archiveReport(fullAnalysis());
+      state.archives.push({ at: new Date().toISOString(), ...result });
+      saveState(state);
+      return send(res, 200, result);
+    }
+
+    if (p === '/api/patrol' && req.method === 'POST') {
+      const a = fullAnalysis();
+      const briefing = briefingText(a);
+      const patrol = { at: new Date().toISOString(), leakingMonthly: a.totalLeakingMonthly,
+        openLeaks: a.leaks.filter((l) => !l.decision).length, briefing };
+      state.patrols.push(patrol);
+      const mem = await remember({ id: 'patrol-' + Date.now(), text: briefing, metadata: { kind: 'patrol' } });
+      saveState(state);
+      return send(res, 200, { patrol, memory: mem, analysis: a,
+        scheduleHint: 'Schedule this endpoint nightly with a Sprite automation/cron: POST /api/patrol' });
+    }
+
+    if (p === '/api/ask' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      const a = fullAnalysis();
+      const q = String(body.text || '').slice(0, 2000).toLowerCase();
+      let answer;
+      if (/where.*money|spend|spent|go/.test(q)) {
+        const top = Object.entries(a.byCategory).sort((x, y) => y[1] - x[1]).slice(0, 4)
+          .map(([c, v]) => `${c} $${v.toFixed(2)}`).join(', ');
+        answer = top
+          ? `In the last 30 days your biggest categories were ${top}. On top of that, ${usd(a.totalLeakingMonthly)} a month is leaking through ${a.leaks.filter((l) => !l.decision).length} open leaks.`
+          : 'No spending in the last 30 days yet. Load the demo month or paste your transactions and I will show you exactly where it goes.';
+      } else if (/save|plug|biggest|worst/.test(q)) {
+        answer = a.biggest
+          ? `Your biggest leak is ${a.biggest.title}: $${a.biggest.monthly.toFixed(2)} a month, $${a.biggest.yearly.toFixed(2)} a year. Approve the prepared action and I will count it as plugged.`
+          : 'No open leaks right now. Load a month of transactions and I will hunt.';
+      } else if (/payday|balance|forecast|run out/.test(q)) {
+        answer = `Balance $${a.forecast.balance.toFixed(2)}. Payday ${a.forecast.nextPayday} in ${a.forecast.daysToPayday} days. Projected $${a.forecast.projectedAtPayday.toFixed(2)} at payday, or $${a.forecast.projectedPlugged.toFixed(2)} if every open leak is plugged.`;
+      } else {
+        answer = briefingText(a);
+      }
+      return send(res, 200, { answer });
+    }
+
+    if (p === '/api/tts' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      const text = String(body.text || briefingText(fullAnalysis())).slice(0, 1200);
+      if (connectors.deepgram.status !== 'live') {
+        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live — browser speech will read it.', text });
+      }
+      try {
+        const r = await gatewayCall('deepgram', '/v1/speak?model=aura-2-thalia-en', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }), timeout: 20000,
+        });
+        if (!r.ok) return send(res, 200, { mode: 'live', ok: false, detail: 'Deepgram TTS HTTP ' + r.status, text });
+        const buf = Buffer.from(await r.arrayBuffer());
+        return send(res, 200, { mode: 'live', ok: true, audioBase64: buf.toString('base64'), text });
+      } catch (e) { return send(res, 200, { mode: 'live', ok: false, detail: 'Deepgram TTS failed: ' + e.message, text }); }
+    }
+
+    if (p === '/api/stt' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      if (connectors.deepgram.status !== 'live') {
+        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live — use browser speech recognition or type your question.' });
+      }
+      try {
+        const audioB64 = String(body.audioBase64 || '');
+        if (audioB64.length > 8e6) return send(res, 413, { error: 'Audio too large.' });
+        const audio = Buffer.from(audioB64, 'base64');
+        const r = await gatewayCall('deepgram', '/v1/listen?model=nova-3&smart_format=true', {
+          method: 'POST', headers: { 'Content-Type': ['audio/webm', 'audio/ogg', 'audio/wav', 'audio/mpeg', 'audio/mp4'].includes(body.mime) ? body.mime : 'audio/webm' }, body: audio, timeout: 20000,
+        });
+        const j = await r.json().catch(() => ({}));
+        const transcript = j.results && j.results.channels[0] && j.results.channels[0].alternatives[0].transcript;
+        return send(res, 200, { mode: 'live', ok: !!transcript, transcript: transcript || '',
+          detail: transcript ? 'Transcribed by Deepgram' : 'Deepgram returned no transcript (HTTP ' + r.status + ')' });
+      } catch (e) { return send(res, 200, { mode: 'live', ok: false, detail: 'Deepgram STT failed: ' + e.message }); }
+    }
+
+    if (p === '/api/report') {
+      return send(res, 200, monthlyReport(fullAnalysis()), 'text/plain; charset=utf-8');
+    }
+
+    return send(res, 404, { error: 'not found' });
+  } catch (e) {
+    console.error('handler error:', e && e.stack || e);
+    return send(res, 500, { error: 'Something went wrong inside PLUG. Try again.' });
+  }
+}
+
+if (require.main === module) {
+  discoverConnectors().then(() => {
+    server.listen(PORT, 1024, () => console.log('PLUG listening on ' + PORT));
+  });
+}
+module.exports = { analyze, forecast, demoTransactions, parseIngest, briefingText };
