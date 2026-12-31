@@ -1,7 +1,7 @@
 {
   "name": "plug",
   "version": "1.0.0",
-  "description": "PLUG — your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.",
+  "description": "PLUG: your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.",
   "author": "yuww369",
   "license": "MIT",
   "main": "server.js",

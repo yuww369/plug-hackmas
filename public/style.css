@@ -1,4 +1,4 @@
-/* PLUG — squbit-style poster: one dark glyph wall, decrypted text strips,
+/* PLUG squbit-style poster: one dark glyph wall, decrypted text strips,
    flat cream blocks, square corners, no glass, no blur, no floating shadow.
    Palette: forest ink #071a12, panel green #0e3324, lime #a6ff3e,
    amber #ffb02e, cream #f3ecd9. */
@@ -161,7 +161,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),var(--lift);}
 .steps .strips{font-size:1.1rem}
 
-/* leaks: straight on the glyph wall — strips, dark proof, no cream card */
+/* leaks: straight on the glyph wall, strips, dark proof, no cream card */
 .leaks{display:flex;flex-direction:column;gap:20px;margin-top:clamp(28px,3.5vw,44px)}
 .leak{color:var(--cream);padding:clamp(20px,2.6vw,30px)}
 .leak.decided-approved{border-left:4px solid var(--amber)}

@@ -207,7 +207,7 @@ function render(a) {
     countUp('yearNum', a.totalLeakingYearly);
     countUp('balanceNum', a.forecast.balance);
   } else {
-    $('leakNum').textContent = '—'; $('yearNum').textContent = '—'; $('balanceNum').textContent = '—';
+    $('leakNum').textContent = '-'; $('yearNum').textContent = '-'; $('balanceNum').textContent = '-';
     shownNums.leakNum = 0; shownNums.yearNum = 0; shownNums.balanceNum = 0;
   }
   if (!firstRender || !a.transactionCount) countUp('savedNum', a.savedMonthly);
@@ -257,7 +257,7 @@ function render(a) {
             ${['price-increase','bill-spike','small-recurring','interest'].includes(l.kind) ? '<div class="leak-spark">' + sparkline(l) + '</div>' : ''}
             <div class="leak-actions">
               <button class="btn btn-main" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>${esc(km.approve)}</button>
-              <button class="btn btn-alt" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
+              <button class="btn btn-alt" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo, keep paying' : 'Reject, keep paying'}</button>
             </div>
           </div>
         </div>
@@ -271,7 +271,7 @@ function render(a) {
           });
           render(r.analysis);
           toast(`Decision saved to memory (${r.memory.mode}). ` +
-            (btn.dataset.decide === 'approved' ? 'Leak plugged — total saved updated.' : 'PLUG will not nag about this one again.'));
+            (btn.dataset.decide === 'approved' ? 'Leak plugged, total saved updated.' : 'PLUG will not nag about this one again.'));
         } catch (e) { $('leakHint').innerHTML = '<span class="strip amber">' + esc(e.message) + '</span>'; busy(btn, false); }
       });
     });
@@ -710,7 +710,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
   resize(); play();
 })();
 
-/* Decrypt scramble — text only, never diagrams or data.
+/* Decrypt scramble, text only, never diagrams or data.
    Applied solely to section headings (.band h2, .steps h3). Charts, gauges,
    bars, progress and every number render stable and readable at all times;
    nothing a user must read to decide ever scrambles.
@@ -762,7 +762,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
       const k = Math.min(1, (now - t0) / dur);
       const eased = 1 - Math.pow(1 - k, 3); // easeOutCubic: fast start, gentle lock-in
       const settledTotal = Math.floor(total * eased);
-      // Refresh unsettled glyphs at most every 34ms — decoding, not flicker.
+      // Refresh unsettled glyphs at most every 34ms, decoding, not flicker.
       if (!glyphs || now - lastGlyphAt >= 34) {
         lastGlyphAt = now;
         glyphs = nodes.map(({ final }) => [...final].map(glyphFor).join(''));
@@ -821,11 +821,11 @@ async function sendChat(text) {
       const log = $('chatLog');
       const box = document.createElement('div');
       box.className = 'chat-proposal';
-      box.innerHTML = '<b>Approval prepared — not executed yet</b>' +
+      box.innerHTML = '<b>Approval prepared, not executed yet</b>' +
         esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
-        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">Approve — ' + esc(r.proposal.actionLabel || 'plug it') + '</button>' +
-        '<button class="btn btn-alt" data-chat-decide="rejected">Reject — keep paying</button></div>' +
+        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">Approve: ' + esc(r.proposal.actionLabel || 'plug it') + '</button>' +
+        '<button class="btn btn-alt" data-chat-decide="rejected">Reject, keep paying</button></div>' +
         '';
       log.appendChild(box);
       log.scrollTop = log.scrollHeight;
@@ -841,7 +841,7 @@ async function sendChat(text) {
               ? 'Plugged. ' + fmt(r.proposal.monthly) + ' a month back.'
               : 'Rejected. I will not nag about this one again.') + '</b>';
             chatAdd(btn.dataset.chatDecide === 'approved'
-              ? 'Done — decision saved to memory (' + d.memory.mode + '). Ask "plug next" for the next one.'
+              ? 'Done, decision saved to memory (' + d.memory.mode + '). Ask "plug next" for the next one.'
               : 'Understood. Decision saved to memory (' + d.memory.mode + ').', 'agent');
           } catch (e) { toast(e.message); busy(btn, false); }
         });

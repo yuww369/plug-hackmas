@@ -1,6 +1,6 @@
 'use strict';
 /*
- * PLUG — your money is leaking. PLUG finds it, proves it, and plugs it,
+ * PLUG: your money is leaking. PLUG finds it, proves it, and plugs it,
  * with your approval.
  *
  * Fly.io Hackmas 2026 entry by yuww369. Zero dependencies, Node >= 18.
@@ -188,9 +188,9 @@ function demoTransactions() {
   const add = (days, name, amount, category, note) =>
     tx.push({ id: crypto.randomUUID().slice(0, 8), date: daysAgo(days), name, amount, category, note: note || '' });
   // Income: salary every ~30 days, next payday in 12 days.
-  for (const d of [72, 42, 12]) add(d, 'Direct deposit — payroll', 3200, 'income', 'monthly salary');
+  for (const d of [72, 42, 12]) add(d, 'Direct deposit, payroll', 3200, 'income', 'monthly salary');
   // Rent + essentials
-  for (const d of [70, 40, 10]) add(d, 'Rent — Maple St Apartments', -1100, 'housing', '');
+  for (const d of [70, 40, 10]) add(d, 'Rent, Maple St Apartments', -1100, 'housing', '');
   for (const d of [69, 39, 9]) add(d, 'Savings transfer', -650, 'savings', 'automatic');
   for (const d of [52, 22, 3]) add(d, 'Sweetgreen', -84.5, 'dining', '');
   for (const d of [47, 17]) add(d, 'CVS Pharmacy', -36.2, 'health', '');
@@ -217,8 +217,8 @@ function demoTransactions() {
   for (const d of [57, 27]) add(d, 'Spotify Premium', -10.99, 'music', 'used daily');
   add(0, 'Spotify Premium', -10.99, 'music', 'used daily');
   // Phone: second line nobody uses
-  for (const d of [65, 35, 5]) add(d, 'T-Mobile — main line', -45, 'phone', '');
-  for (const d of [65, 35, 5]) add(d, 'T-Mobile — spare line', -25, 'phone', 'last used 120 days ago');
+  for (const d of [65, 35, 5]) add(d, 'T-Mobile main line', -45, 'phone', '');
+  for (const d of [65, 35, 5]) add(d, 'T-Mobile spare line', -25, 'phone', 'last used 120 days ago');
   // Trial about to convert
   add(11, 'Adobe Creative Cloud trial', 0, 'software', 'free trial ends in 3 days, then $24.99/month');
   // Credit card interest
@@ -270,7 +270,7 @@ function analyze(transactions, decisions) {
     if (list.length >= 2 && unused !== null && unused >= 45) {
       push({
         kind: 'forgotten', merchant: name, monthly: Math.abs(latest.amount), confidence: 0.92,
-        title: `${name} — paid monthly, unused for ${unused} days`,
+        title: `${name}, paid monthly, unused for ${unused} days`,
         evidence: list.slice(-3).map((t) => `${t.date}  ${name}  -$${Math.abs(t.amount).toFixed(2)}`).join('\n') +
           `\nNote on file: ${latest.note}`,
         recommendation: `Cancel ${name}. You can resubscribe in two minutes if you ever miss it.`,
@@ -560,12 +560,12 @@ function agentChat(text, history) {
     'Will I make it to payday?', 'When is the next patrol?', 'Which connectors are live?']);
   const reply = (answer, proposal, topic) => ({
     answer, mode: 'deterministic',
-    label: 'Deterministic agent — answers from your live leak analysis, no LLM guessing.',
+    label: 'Deterministic agent, answers from your live leak analysis, no LLM guessing.',
     suggestions: suggestionsFor(topic), proposal: proposal || null,
   });
   const propose = (target, lead) => reply(
     `${lead || 'Next plug'}: ${target.title}. That is ${usd(target.monthly)} a month, ${usd(target.yearly)} a year, ${Math.round(target.confidence * 100)}% sure. ` +
-    `Prepared action: ${target.action.label}. I have not done anything yet — approve below and I count it as plugged, reject and I never nag about it again.`,
+    `Prepared action: ${target.action.label}. I have not done anything yet, approve below and I count it as plugged, reject and I never nag about it again.`,
     { leakId: target.id, merchant: target.merchant, monthly: target.monthly,
       yearly: target.yearly, actionLabel: target.action.label, draft: target.action.draft }, 'leak');
   const describe = (l, lead) => reply(
@@ -576,22 +576,22 @@ function agentChat(text, history) {
   if (!q || /^(hi|hello|hey|yo|morning|good morning)\b/.test(q)) {
     return reply(a.transactionCount
       ? `Hey. ${open.length} leaks are open and they cost you ${usd(a.totalLeakingMonthly)} a month` +
-        (a.biggest ? ` — ${a.biggest.merchant} is the worst at ${usd(a.biggest.monthly)}/mo.` : '.') +
+        (a.biggest ? `, ${a.biggest.merchant} is the worst at ${usd(a.biggest.monthly)}/mo.` : '.') +
         ` Want the biggest one, or shall I queue the first plug?`
       : 'Hey. Load the demo month or paste your transactions, then ask me where the money goes.');
   }
   if (/^(thanks|thank you|nice|great|cool|ok thanks)\b/.test(q)) {
     return reply(open.length
-      ? `Any time. ${usd(a.totalLeakingMonthly)} a month is still leaking — say "plug next" whenever you want the first one queued.`
+      ? `Any time. ${usd(a.totalLeakingMonthly)} a month is still leaking, say "plug next" whenever you want the first one queued.`
       : 'Any time. Nothing is leaking right now; I keep patrolling nightly.');
   }
   if (/help|what can you do|commands|how do i use/.test(q)) {
-    return reply('Ask me plain things: "where is my money going", "what is eating my money", "plug the coffee one", "what about the second one", "am I ok until payday", "how much if I plug the top 3". I answer from your numbers and prepare approvals — nothing moves until you approve.');
+    return reply('Ask me plain things: "where is my money going", "what is eating my money", "plug the coffee one", "what about the second one", "am I ok until payday", "how much if I plug the top 3". I answer from your numbers and prepare approvals, nothing moves until you approve.');
   }
   if (/connector|live|box|pinecone|deepgram|api key|keys? (kept|outside|safe)/.test(q)) {
     const live = connectorStatus();
     return reply(live.length
-      ? `Working now: ${live.map((c) => c.name + ' (' + c.role + ')').join('; ')}. No API key lives in this Sprite — the gateway attaches keys outside it.`
+      ? `Working now: ${live.map((c) => c.name + ' (' + c.role + ')').join('; ')}. No API key lives in this Sprite, the gateway attaches keys outside it.`
       : 'No connector is live in this run, so memory, voice, and archive use labelled local fallbacks. The leak engine still works fully.');
   }
   if (/patrol|schedule|when.*(run|check)|night|while i sleep/.test(q)) {
@@ -601,7 +601,7 @@ function agentChat(text, history) {
       'Press "Run night patrol" any time for one now.');
   }
   if (!a.transactionCount) {
-    return reply('I have no transactions to read yet. Hit "Load demo month" up top, or paste your own under "Bring your own transactions" — then I answer with real numbers.');
+    return reply('I have no transactions to read yet. Hit "Load demo month" up top, or paste your own under "Bring your own transactions", then I answer with real numbers.');
   }
   // Follow-ups that lean on session context.
   if (/^(yes|yeah|yep|do it|go ahead|queue it|prepare it|plug it|approve it|fix it|cancel it|stop it)[.! ]*$/.test(q) ||
@@ -611,7 +611,7 @@ function agentChat(text, history) {
   }
   if (/^(no|nope|not now|later|skip( it)?|leave it)[.! ]*$/.test(q)) {
     return reply(contextLeak
-      ? `Left alone. ${contextLeak.merchant} keeps costing ${usd(contextLeak.monthly)} a month until you say otherwise — I will not queue anything.`
+      ? `Left alone. ${contextLeak.merchant} keeps costing ${usd(contextLeak.monthly)} a month until you say otherwise, I will not queue anything.`
       : 'Left alone. Nothing queued.');
   }
   if (/^(why|how come|really|says who)[?!. ]*$/.test(q) && contextLeak) {
@@ -626,11 +626,11 @@ function agentChat(text, history) {
     const sum = top.reduce((s, l) => s + l.monthly, 0);
     return reply(top.length
       ? `Plug the top ${top.length} (${top.map((l) => l.merchant).join(', ')}) and you keep ${usd(sum)} a month, ${usd(sum * 12)} a year. That is ${a.totalLeakingMonthly ? Math.round(sum / a.totalLeakingMonthly * 100) : 0}% of everything leaking. Say "plug next" and I queue ${top[0].merchant} first.`
-      : 'No open leaks — nothing to plug.', null, 'total');
+      : 'No open leaks, nothing to plug.', null, 'total');
   }
   if (/plug (them )?all|everything|all of (them|it)|every leak/.test(q)) {
     return reply(open.length
-      ? `All ${open.length} open leaks together: ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year. I queue them one approval at a time so you stay in charge — first up is ${a.biggest.merchant} at ${usd(a.biggest.monthly)}/mo. Say "plug it".`
+      ? `All ${open.length} open leaks together: ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year. I queue them one approval at a time so you stay in charge, first up is ${a.biggest.merchant} at ${usd(a.biggest.monthly)}/mo. Say "plug it".`
       : 'Nothing open. All decided already.', null, 'total');
   }
   const wantsPlug = /(plug|approve|cancel|fix|stop|queue).*(next|it|that|biggest|worst|first)|what should i (do|plug|fix)|next (action|step|move)|where (do|should) i start|start where/.test(q);
@@ -661,26 +661,26 @@ function agentChat(text, history) {
   }
   if (/payday|balance|forecast|run out|make it|ok until|enough money|last until/.test(q)) {
     const ok = a.forecast.projectedAtPayday >= 0;
-    return reply(`${ok ? 'You make it, but thinner than you should be.' : 'Careful — the projection goes under.'} Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, ${a.forecast.daysToPayday} days away. ` +
-      `Projected at payday: ${usd(a.forecast.projectedAtPayday)} as-is, ${usd(a.forecast.projectedPlugged)} if every open leak is plugged — ${usd(a.forecast.projectedPlugged - a.forecast.projectedAtPayday)} kept. ` +
+    return reply(`${ok ? 'You make it, but thinner than you should be.' : 'Careful, the projection goes under.'} Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, ${a.forecast.daysToPayday} days away. ` +
+      `Projected at payday: ${usd(a.forecast.projectedAtPayday)} as-is, ${usd(a.forecast.projectedPlugged)} if every open leak is plugged, ${usd(a.forecast.projectedPlugged - a.forecast.projectedAtPayday)} kept. ` +
       `Lowest point ${usd(a.forecast.lowPoint.balance)}${a.forecast.lowPoint.date ? ' on ' + a.forecast.lowPoint.date : ''}.`, null, 'payday');
   }
   if (/where.*money|spend|spent|categor|going/.test(q)) {
     const top = Object.entries(a.byCategory).sort((x, y) => y[1] - x[1]).slice(0, 4)
       .map(([c, v]) => `${c} ${usd(v)}`).join(', ');
     return reply(top
-      ? `Last 30 days went mostly to: ${top}. On top of normal spending, ${usd(a.totalLeakingMonthly)} a month leaks through ${open.length} open leaks — ${a.biggest ? a.biggest.merchant + ' first at ' + usd(a.biggest.monthly) + '/mo' : 'none open'}.`
+      ? `Last 30 days went mostly to: ${top}. On top of normal spending, ${usd(a.totalLeakingMonthly)} a month leaks through ${open.length} open leaks, ${a.biggest ? a.biggest.merchant + ' first at ' + usd(a.biggest.monthly) + '/mo' : 'none open'}.`
       : 'No spending in the last 30 days in this data.', null, 'payday');
   }
   if (/saved|plugged so far|progress|how am i doing/.test(q)) {
     return reply(decided.length
       ? `Plugged so far: ${usd(a.savedMonthly)} a month (${usd(a.savedMonthly * 12)} a year back) from ${decided.filter((l) => l.decision === 'approved').length} approved plugs. Still leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks.`
-      : `Nothing plugged yet — ${usd(a.totalLeakingMonthly)} a month still leaking. ${a.biggest ? a.biggest.merchant + ' is the first one I would queue.' : ''}`, null, 'total');
+      : `Nothing plugged yet, ${usd(a.totalLeakingMonthly)} a month still leaking. ${a.biggest ? a.biggest.merchant + ' is the first one I would queue.' : ''}`, null, 'total');
   }
   if (merchantHit) return describe(merchantHit);
   if (ordLeak) return describe(ordLeak, `Number ${ordinal[ordWord] + 1} on the list.`);
   return reply(`Here is where you stand: leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, balance ${usd(a.forecast.balance)}, payday ${a.forecast.nextPayday}. ` +
-    'Try "where is my money going", "plug the biggest one", or name a merchant — I answer from your data.', null, 'total');
+    'Try "where is my money going", "plug the biggest one", or name a merchant, I answer from your data.', null, 'total');
 }
 
 /* Gemini LLM layer: phrases answers, never invents facts. The prompt
@@ -691,9 +691,9 @@ const GEMINI_MODELS = [process.env.GEMINI_MODEL, 'gemini-flash-lite-latest', 'ge
 function agentStatus() {
   return connectors.gemini.status === 'live'
     ? { mode: 'llm-gemini', endpoint: 'POST /api/agent',
-        label: 'Gemini LLM live via Sprites connector — numbers from the leak engine, approvals still yours.' }
+        label: 'Gemini LLM live via Sprites connector, numbers from the leak engine, approvals still yours.' }
     : { mode: 'deterministic', endpoint: 'POST /api/agent',
-        label: 'Deterministic agent — answers from live leak analysis, no LLM guessing.' };
+        label: 'Deterministic agent, answers from live leak analysis, no LLM guessing.' };
 }
 function numbersIn(text) {
   return (String(text).match(/-?\d[\d,]*\.?\d*/g) || [])
@@ -731,29 +731,30 @@ async function agentChatLLM(text, history) {
     .map((h) => clean((h && h.role) || 'user', 10) + ': ' + clean((h && h.text) || '', 500)).join('\n');
   const prompt =
     'You are PLUG, a personal money-leak guardian chatting with your user like a sharp, ' +
-    'warm human friend — not a report generator.\n' +
+    'warm human friend, not a report generator.\n' +
     'STYLE IS THE USER\'S CALL: Follow the style, tone, language, analogy, format, and ' +
     'length the user asks for, and really commit to it. If they say "explain like I am ' +
-    'five", actually explain it like they are five — simple words, a concrete everyday ' +
+    'five", actually explain it like they are five, simple words, a concrete everyday ' +
     'analogy (a bucket with little holes, a backpack slowly emptying), no adult finance ' +
     'summary. If they want it blunt, be blunt; playful, be playful; a story, a poem, a ' +
-    'one-liner, a coach pep talk — do that. When they ask for no style, answer naturally ' +
+    'one-liner, a coach pep talk, do that. When they ask for no style, answer naturally ' +
     'and conversationally, in your own voice, as long or short as the question deserves. ' +
     'Answer the actual question asked; do not dump every stat you can see, and do not ' +
     'fall back on a fixed summary template or stock closing line. Plain text only: ' +
-    'paragraphs and simple dash lines are fine when they help, no markdown headings or bold.\n' +
+    'paragraphs and simple dash lines are fine when they help, no markdown headings or bold. ' +
+    'Never use em dashes or en dashes, use commas and periods like a human typing.\n' +
     'HARD RULES ON FACTS (style is free, facts are not): Use ONLY facts and numbers from ' +
     'CONTEXT below. Never invent, estimate, round differently, or calculate new numbers. ' +
     'Copy dollar amounts exactly as given, in digits. In analogies, spell small counts ' +
     'as words (ten little holes), but engine amounts always stay exact digits. ' +
     'If the context cannot answer, say so in the requested style ' +
     'and point at what you can see. Mind what the numbers MEAN: a leak\'s monthly/yearly ' +
-    'is the amount saved if it is plugged, not the total spent at that merchant — evidence ' +
+    'is the amount saved if it is plugged, not the total spent at that merchant, evidence ' +
     'may show a different total spend, never present the saving as the total cost. ' +
     'projectedPlugged is the payday balance only if EVERY open leak is plugged; a single ' +
     'action only helps toward it, never claim one fix alone reaches it. No exaggerated ' +
     'causal claims. Rankings follow CONTEXT order: openLeaks is sorted biggest first ' +
-    'and biggestLeak is the single biggest — never name a different leak as biggest. ' +
+    'and biggestLeak is the single biggest, never name a different leak as biggest. ' +
     'Nothing is ever executed without the user approving. Only say a ' +
     'proposal/action is prepared or waiting for approval when proposalPrepared in CONTEXT ' +
     'is not null; when it is null, never claim anything is prepared, queued, or waiting. ' +
@@ -761,7 +762,7 @@ async function agentChatLLM(text, history) {
     (hist ? 'RECENT CHAT:\n' + hist + '\n' : '') +
     'USER QUESTION: ' + clean(text, 2000) + '\n' +
     'ENGINE DRAFT ANSWER (facts verified, rephrase freely): ' + draft.answer +
-    '\nThe draft is a fact reference only — ignore its wording, structure, and tone ' +
+    '\nThe draft is a fact reference only, ignore its wording, structure, and tone ' +
     'whenever the user\'s requested style calls for something different.\n' +
     'CONTEXT JSON: ' + JSON.stringify(context);
   const allowed = numbersIn(JSON.stringify(context) + ' ' + draft.answer + ' ' + clean(text, 2000));
@@ -781,7 +782,7 @@ async function agentChatLLM(text, history) {
         j.candidates[0].content.parts;
       let answer = parts ? parts.map((x) => x.text || '').join('').trim() : '';
       if (!answer) throw new Error('Gemini returned no text');
-      answer = answer.replace(/\r/g, '').replace(/\*\*/g, '').replace(/`/g, '')
+      answer = answer.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/\r/g, '').replace(/\*\*/g, '').replace(/`/g, '')
         .replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n')
         .trim().slice(0, 2000);
       const invented = numbersIn(answer).filter((n) =>
@@ -791,14 +792,14 @@ async function agentChatLLM(text, history) {
         throw new Error('LLM invented a proposal');
       }
       if (draft.proposal && !/approv/i.test(answer)) {
-        answer += ' Nothing is executed yet — approve below and I count it as plugged.';
+        answer += ' Nothing is executed yet, approve below and I count it as plugged.';
       }
       return { ...draft, answer, mode: 'llm-gemini', model,
-        label: 'Gemini LLM live via Sprites connector — numbers from the leak engine, approvals still yours.' };
+        label: 'Gemini LLM live via Sprites connector, numbers from the leak engine, approvals still yours.' };
     } catch (e) { lastErr = e; /* invented numbers: try the next model before fallback */ }
   }
   return { ...draft, mode: 'deterministic-fallback',
-    label: 'Gemini LLM unavailable just now — deterministic fallback from your live leak analysis.',
+    label: 'Gemini LLM unavailable just now, deterministic fallback from your live leak analysis.',
     llmError: lastErr ? clean(lastErr.message, 200) : 'unknown' };
 }
 
@@ -831,7 +832,7 @@ async function remember(record) {
 
 function monthlyReport(a) {
   const lines = [
-    'PLUG — monthly money-leak report',
+    'PLUG monthly money-leak report',
     'Generated ' + new Date().toISOString(),
     '',
     `Leaking: $${a.totalLeakingMonthly.toFixed(2)}/month ($${a.totalLeakingYearly.toFixed(2)}/year)`,
@@ -840,7 +841,7 @@ function monthlyReport(a) {
     `Projected at payday: $${a.forecast.projectedAtPayday.toFixed(2)} (plugged scenario: $${a.forecast.projectedPlugged.toFixed(2)})`,
     '',
     'Leaks:',
-    ...a.leaks.map((l) => `- [${l.decision || 'open'}] ${l.title} — $${l.monthly.toFixed(2)}/month, confidence ${Math.round(l.confidence * 100)}%`),
+    ...a.leaks.map((l) => `- [${l.decision || 'open'}] ${l.title}, $${l.monthly.toFixed(2)}/month, confidence ${Math.round(l.confidence * 100)}%`),
     '',
     'Briefing:',
     briefingText(a),
@@ -1011,17 +1012,17 @@ async function handle(req, res, p) {
     const POST_ONLY = ['/api/demo/load', '/api/reset', '/api/ingest', '/api/receipt', '/api/archive', '/api/patrol', '/api/ask', '/api/agent', '/api/tts', '/api/stt'];
     const GET_ONLY = ['/api/status', '/api/analysis', '/api/report'];
     if ((POST_ONLY.includes(p) || /^\/api\/leaks\/[\w-]+\/decision$/.test(p)) && req.method !== 'POST') {
-      return send(res, 405, { error: 'method not allowed — use POST' });
+      return send(res, 405, { error: 'method not allowed, use POST' });
     }
     if (GET_ONLY.includes(p) && req.method !== 'GET') {
-      return send(res, 405, { error: 'method not allowed — use GET' });
+      return send(res, 405, { error: 'method not allowed, use GET' });
     }
     const FONT_FILES = { '/fonts/jersey10.woff2': 'jersey10.woff2',
       '/fonts/sometype-400.woff2': 'sometype-400.woff2',
       '/fonts/sometype-700.woff2': 'sometype-700.woff2' };
     const isStatic = p === '/' || p === '/index.html' || p === '/style.css' || p === '/app.js' || p === '/demo-video.mp4' || FONT_FILES[p];
     if (isStatic && req.method !== 'GET' && req.method !== 'HEAD') {
-      return send(res, 405, { error: 'method not allowed — use GET' });
+      return send(res, 405, { error: 'method not allowed, use GET' });
     }
     const staticFile = (file, type, headers) => {
       try { return send(res, 200, fs.readFileSync(file), type, headers); }
@@ -1064,7 +1065,7 @@ async function handle(req, res, p) {
     if (p === '/api/status') {
       return send(res, 200, {
         app: 'PLUG', author: 'yuww369',
-        tagline: 'Your money is leaking. PLUG finds it, proves it, and plugs it — with your approval.',
+        tagline: 'Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.',
         connectors: connectorStatus(),
         zeroKey: 'No API key lives in this Sprite. Connector gateways attach keys outside the Sprite.',
         transactionCount: state.transactions.length, source: state.source,
@@ -1268,7 +1269,7 @@ async function handle(req, res, p) {
       if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
       const text = String(body.text || briefingText(fullAnalysis())).slice(0, 1200);
       if (connectors.deepgram.status !== 'live') {
-        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live — browser speech will read it.', text });
+        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live, browser speech will read it.', text });
       }
       try {
         const r = await gatewayCall('deepgram', '/v1/speak?model=aura-2-thalia-en', {
@@ -1286,7 +1287,7 @@ async function handle(req, res, p) {
       if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
       if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
       if (connectors.deepgram.status !== 'live') {
-        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live — use browser speech recognition or type your question.' });
+        return send(res, 200, { mode: 'demo', detail: 'Deepgram not live, use browser speech recognition or type your question.' });
       }
       try {
         const audioB64 = String(body.audioBase64 || '');

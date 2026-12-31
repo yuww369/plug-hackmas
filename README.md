@@ -1,6 +1,6 @@
-# PLUG — plug your money leaks
+# PLUG: plug your money leaks
 
-**Your money is leaking. PLUG finds it, proves it, and plugs it — with your approval.**
+**Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.**
 
 A personal money-leak guardian that lives on a Fly.io Sprite. Everyone has
 them: the gym membership nobody uses, two cloud subscriptions for one
@@ -15,35 +15,35 @@ CPU-only Sprite.
 
 ## What it does
 
-- **Leak engine** — forgotten subscriptions, duplicate services, quiet price
+- **Leak engine**: forgotten subscriptions, duplicate services, quiet price
   increases, utility bill spikes vs your own history, small recurring charges
   that bloat, high-interest card charges, free trials about to convert.
   Every leak shows its evidence, monthly/yearly impact, and confidence.
-- **Cashflow forecast** — projected balance to your next payday, the lowest
+- **Cashflow forecast**: projected balance to your next payday, the lowest
   point, and the "if you plug these leaks" scenario side by side.
-- **Approval actions** — negotiation and dispute drafts, cancellation
+- **Approval actions**: negotiation and dispute drafts, cancellation
   messages, habit caps. You approve or reject; PLUG remembers and never nags
   about a rejected leak again.
-- **Memory that learns** — decisions and plugged leaks are stored (Pinecone
+- **Memory that learns**: decisions and plugged leaks are stored (Pinecone
   when the connector is live, labelled local fallback otherwise), with a
   running total of money saved.
-- **Agent chat** — talk to PLUG in the UI. Ask for your biggest leak, total
+- **Agent chat**: talk to PLUG in the UI. Ask for your biggest leak, total
   leaking, payday forecast, or "plug next" and PLUG answers from your live
   analysis and prepares the approval in chat. The Gemini LLM (via the
   Sprites connector, key outside the Sprite) phrases the answer, but every
-  number comes from the leak engine and is validated against it — a reply
+  number comes from the leak engine and is validated against it, a reply
   with invented numbers is rejected for the deterministic fallback, and the
   label in the UI says which mode answered.
-- **Scheduled night patrol** — runs automatically every day at 23:00 UTC
+- **Scheduled night patrol**: runs automatically every day at 23:00 UTC
   (06:00 WIB) via a Sprite automation cron (`0 23 * * *`) that calls
   `POST /api/patrol` with `source: "scheduled"`. Last run, next run, and the
   briefing show in the UI and in `GET /api/status`. A "Run night patrol"
   button demos it live.
-- **Voice** — ask "Where did my money go?" and hear the briefing read aloud
+- **Voice**: ask "Where did my money go?" and hear the briefing read aloud
   (Deepgram STT/TTS when live, browser speech labelled as demo otherwise).
-- **Receipts** — upload a receipt photo; OCR via the model connector when
+- **Receipts**: upload a receipt photo; OCR via the model connector when
   live, honest manual entry when not.
-- **Archive** — monthly report with evidence, archived to Box with the file
+- **Archive**: monthly report with evidence, archived to Box with the file
   id shown (local demo archive, labelled, when Box is not connected).
   Archiving always needs explicit approval.
 
@@ -51,7 +51,7 @@ CPU-only Sprite.
 
 No API key ever enters the Sprite. PLUG discovers Sprites connectors
 (`sprite-env connectors find <name>`) and calls their gateways with
-**no Authorization header** — the gateway identifies the Sprite and attaches
+**no Authorization header**: the gateway identifies the Sprite and attaches
 the stored key outside it. The UI shows every connector as LIVE or DEMO,
 honestly. With no connectors connected, PLUG still works fully on its
 deterministic engine and labels every fallback.
@@ -85,7 +85,7 @@ DEMO to LIVE. Create the nightly Sprite automation:
 
 ## Demo video
 
-[Watch the 62-second demo video](https://plug-cao76.sprites.app/demo-video.mp4) — load demo
+[Watch the 62-second demo video](https://plug-cao76.sprites.app/demo-video.mp4), load demo
 month, leaks with evidence, agent chat preparing an approval, scheduled
 patrol status, and the live Box/Pinecone/Deepgram/Gemini connectors.
 
@@ -95,7 +95,7 @@ patrol status, and the live Box/Pinecone/Deepgram/Gemini connectors.
 
 - Leak detection is deterministic rules over transaction history; it needs
   roughly two to three months of data to spot duplicates and price rises.
-- PLUG prepares actions but never sends anything externally itself —
+- PLUG prepares actions but never sends anything externally itself,
   approval-gated by design.
 - Forecast spreads monthly commitments evenly and uses your recent daily
   burn; it is a planning estimate, not a bank guarantee.
