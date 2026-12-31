@@ -26,21 +26,25 @@ a{color:inherit}
 p{margin:0}
 h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
 
-/* glass material: frosted dark green over the glyph wall, cream sheen
-   from the top-left, hairline edge, soft depth. Glyphs stay faintly
-   visible through every panel; text sits on enough darkness to read. */
+/* glass material: real frosted glass over the glyph wall. Strong blur
+   melts the glyphs behind into a soft green glow that shows through
+   every panel, a diagonal sheen catches the light from the top-left,
+   bright hairline edges and inset highlights give the pane thickness.
+   Tint stays dark enough that cream text reads cleanly on top. */
 .dash,.leak,.empty-card,.chart-wrap,.flat,.step-visual,.connectors li{
   background:
-    linear-gradient(115deg,rgba(255,255,255,.16) 0%,rgba(243,236,217,.07) 30%,
-      rgba(166,255,62,.04) 48%,rgba(243,236,217,0) 62%),
-    linear-gradient(160deg,rgba(18,64,42,.62),rgba(11,42,28,.66) 55%,rgba(7,26,18,.72));
-  -webkit-backdrop-filter:blur(10px) saturate(1.3) brightness(1.04);
-  backdrop-filter:blur(10px) saturate(1.3) brightness(1.04);
-  border:1px solid rgba(243,236,217,.42);
+    radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.26),rgba(255,255,255,0) 44%),
+    linear-gradient(115deg,rgba(255,255,255,.20) 0%,rgba(243,236,217,.09) 28%,
+      rgba(166,255,62,.05) 46%,rgba(255,255,255,0) 60%,rgba(255,255,255,.06) 100%),
+    linear-gradient(160deg,rgba(23,92,58,.38),rgba(14,51,36,.43) 55%,rgba(7,26,18,.50));
+  -webkit-backdrop-filter:blur(20px) saturate(1.7) brightness(1.08);
+  backdrop-filter:blur(20px) saturate(1.7) brightness(1.08);
+  border:1px solid rgba(243,236,217,.55);
   border-radius:2px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.48),inset 1px 0 0 rgba(255,255,255,.20),
-    inset 0 -1px 0 rgba(0,0,0,.30),inset -1px 0 0 rgba(0,0,0,.16),
-    0 24px 60px rgba(0,0,0,.34)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 1px 0 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.20),
+    inset 0 0 0 1px rgba(255,255,255,.07),
+    0 24px 60px rgba(0,0,0,.38),0 4px 18px rgba(0,0,0,.25)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .dash,.leak,.empty-card,.chart-wrap,.flat,.step-visual,.connectors li{
     background:linear-gradient(135deg,rgba(23,70,47,.82),rgba(9,34,23,.86))}
@@ -81,9 +85,11 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
   padding:118px var(--pad) clamp(40px,6vh,64px)}
 .hero h1{font-size:clamp(3.6rem,6.4vw,6.4rem);line-height:.95;color:var(--cream);text-shadow:0 2px 12px rgba(7,26,18,.85);
   width:fit-content;max-width:100%;padding:.1em .24em .16em;
-  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(11,42,28,.55) 55%,rgba(7,26,18,.62));
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  border:1px solid rgba(243,236,217,.28)}
+  background:radial-gradient(120% 100% at 0% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 46%),
+    linear-gradient(115deg,rgba(255,255,255,.16),rgba(14,51,36,.38) 55%,rgba(7,26,18,.46));
+  -webkit-backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);
+  border:1px solid rgba(243,236,217,.48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.22),0 18px 44px rgba(0,0,0,.32)}
 .hero h1 em{font-style:normal;color:var(--lime)}
 .hero .strips{margin-top:1.6rem}
 .source-line{margin-top:1.4rem;color:var(--lime);font-weight:700;font-size:16px;text-shadow:0 1px 8px rgba(7,26,18,.95),0 0 2px rgba(7,26,18,.9)}
@@ -128,9 +134,11 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
 .band{padding:clamp(56px,7vw,96px) var(--pad) 0;scroll-margin-top:24px}
 .band h2{font-size:clamp(3.2rem,6vw,5.8rem);line-height:.95;margin-bottom:1.4rem;color:var(--cream);
   width:fit-content;max-width:100%;padding:.12em .28em .18em;
-  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(11,42,28,.55) 55%,rgba(7,26,18,.62));
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  border:1px solid rgba(243,236,217,.30);text-shadow:0 2px 12px rgba(7,26,18,.8)}
+  background:radial-gradient(120% 100% at 0% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 46%),
+    linear-gradient(115deg,rgba(255,255,255,.16),rgba(14,51,36,.38) 55%,rgba(7,26,18,.46));
+  -webkit-backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);
+  border:1px solid rgba(243,236,217,.50);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.22),0 18px 44px rgba(0,0,0,.32);text-shadow:0 2px 12px rgba(7,26,18,.8)}
 .plain-sub{font-size:clamp(1.1rem,1.6vw,1.35rem);line-height:2.05;max-width:34em;color:var(--cream);background:rgba(243,236,217,.14);text-shadow:0 1px 6px rgba(7,26,18,.85);padding:.18em .5em;-webkit-box-decoration-break:clone;box-decoration-break:clone;display:inline}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
   gap:clamp(40px,6vw,96px);align-items:start}
@@ -145,7 +153,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
 .steps li:nth-child(even) .step-visual{order:2}
 .step-visual{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   gap:.3rem;padding:clamp(18px,2.5vw,28px);max-width:26rem;width:100%}
-.step-visual.alt{background:linear-gradient(115deg,rgba(255,255,255,.14),rgba(255,176,46,.16) 34%,rgba(11,42,28,.55) 62%,rgba(7,26,18,.62))}
+.step-visual.alt{background:radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.24),rgba(255,255,255,0) 44%),linear-gradient(115deg,rgba(255,255,255,.18),rgba(255,176,46,.15) 34%,rgba(14,51,36,.40) 62%,rgba(7,26,18,.48))}
 .step-visual span{font-family:var(--display);font-size:clamp(3rem,5vw,4.6rem);line-height:.9;color:var(--lime)}
 .step-visual.alt span{color:var(--amber)}
 .step-visual i{font-style:normal;color:var(--code);font-weight:700}
@@ -153,9 +161,11 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
 .step-num{font-family:var(--display);font-size:1.6rem;color:var(--amber);line-height:1;background:rgba(10,38,25,.72);padding:.12em .45em}
 .steps h3{font-size:clamp(2.4rem,3.8vw,3.4rem);line-height:.95;margin:.15em 0 .45em;color:var(--cream);
   width:fit-content;max-width:100%;padding:.1em .26em .16em;
-  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(11,42,28,.55) 55%,rgba(7,26,18,.62));
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  border:1px solid rgba(243,236,217,.28);text-shadow:0 2px 12px rgba(7,26,18,.8)}
+  background:radial-gradient(120% 100% at 0% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 46%),
+    linear-gradient(115deg,rgba(255,255,255,.16),rgba(14,51,36,.38) 55%,rgba(7,26,18,.46));
+  -webkit-backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);
+  border:1px solid rgba(243,236,217,.48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.22),0 18px 44px rgba(0,0,0,.32);text-shadow:0 2px 12px rgba(7,26,18,.8)}
 .steps .strips{font-size:1.1rem}
 
 /* leaks: straight on the glyph wall — strips, dark proof, no cream card */
@@ -282,8 +292,9 @@ input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;overflow:hid
 /* footer: one small line, wall continues */
 .footer{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;
   padding:clamp(40px,5vw,64px) var(--pad) clamp(36px,6vh,56px)}
-.footer p{font-size:15px;color:var(--cream);background:rgba(10,38,25,.72);border:1px solid rgba(243,236,217,.28);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:.6em .9em;line-height:1.7;max-width:56ch}
+.footer p{font-size:15px;color:var(--cream);background:linear-gradient(115deg,rgba(255,255,255,.14),rgba(14,51,36,.40) 55%,rgba(7,26,18,.48));border:1px solid rgba(243,236,217,.45);
+  -webkit-backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);backdrop-filter:blur(16px) saturate(1.6) brightness(1.07);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 14px 36px rgba(0,0,0,.3);padding:.6em .9em;line-height:1.7;max-width:56ch}
 .footer .cta{margin-top:0}
 .toast{position:fixed;right:20px;bottom:20px;z-index:60;opacity:0;transform:translateY(10px);
   background:var(--cream);color:var(--ink);padding:12px 16px;font-size:14px;font-weight:700;

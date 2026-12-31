@@ -495,24 +495,6 @@ document.querySelectorAll('.reveal').forEach((el) => {
     buildTile(Math.ceil(innerWidth / CELL_W) + 1);
     draw();
   }
-  /* Cursor light: a very faint radial brightening of the glyph wall
-     around the pointer, like a soft lamp held over ciphertext. No ring,
-     no dot, no click effect, no trail. Radius 130px, a plateau of
-     alpha 0.14 out to ~58%, then a feathered fade to nothing, so the
-     glyphs near the cursor read slightly brighter and nothing else
-     changes. Mouse/pen only; touch never triggers it. */
-  let cursor = null; // {x, y} in viewport coords, null when pointer is away
-  let rafId = 0;
-  function drawCursorLight() {
-    if (!cursor) return;
-    const R = 130;
-    const glow = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, R);
-    glow.addColorStop(0, 'rgba(190,255,140,0.14)');
-    glow.addColorStop(0.58, 'rgba(190,255,140,0.14)');
-    glow.addColorStop(1, 'rgba(190,255,140,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(cursor.x - R, cursor.y - R, R * 2, R * 2);
-  }
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!tile.width) return;
@@ -520,22 +502,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     for (let y = -off; y < innerHeight; y += tile.height) {
       ctx.drawImage(tile, 0, y);
     }
-    drawCursorLight();
   }
-  function scheduleDraw() {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
-  }
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    cursor = { x: e.clientX, y: e.clientY };
-    scheduleDraw();
-  }, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => {
-    cursor = null;
-    scheduleDraw();
-  }, { passive: true });
-  addEventListener('blur', () => { cursor = null; scheduleDraw(); });
   if (!reducedMotion) {
     let ticking = false;
     addEventListener('scroll', () => {
