@@ -187,6 +187,7 @@ function render(a) {
               <div class="share-head"><span>share of leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
               <div class="share-track"><div class="share-fill" style="width:${Math.max(4, Math.round(l.monthly / maxMonthly * 100))}%"></div></div>
             </div>
+            <div class="spark-wrap">${sparkline(l)}<span>recent charges</span></div>
             <div class="leak-actions">
               <button class="btn btn-main" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
               <button class="btn btn-alt" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
@@ -228,7 +229,7 @@ function render(a) {
 function drawChart(series) {
   const canvas = $('chart');
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 640, h = 280;
+  const w = canvas.clientWidth || 640, h = 220;
   canvas.width = w * dpr; canvas.height = h * dpr;
   canvas.style.height = h + 'px';
   const ctx = canvas.getContext('2d');
@@ -239,46 +240,51 @@ function drawChart(series) {
     ctx.fillText('Load data first.', 12, 30);
     return;
   }
-  const vals = series.flatMap((s) => [s.balance, s.plugged, 0]);
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.12 || 10;
-  const plotRight = Math.max(160, w - 118);
-  const x = (i) => 72 + (plotRight - 72) * (i / Math.max(1, series.length - 1));
-  const y = (v) => 14 + (h - 44) * (1 - (v - min + pad) / (max - min + pad * 2));
-  ctx.strokeStyle = 'rgba(143,227,136,.4)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(plotRight, y(0)); ctx.stroke();
-  ctx.fillStyle = '#f3ecd9'; ctx.font = '600 13px Inter, system-ui, sans-serif';
-  ctx.fillText(fmt(max), 2, y(max) + 4);
-  ctx.fillText(fmt(min), 2, y(min) + 4);
+  const vals = series.flatMap((s) => [s.balance, s.plugged]);
+  let min = Math.min(...vals), max = Math.max(...vals);
+  if (min > 0) min = Math.max(0, min - (max - min) * 0.55);
+  const pad = (max - min) * 0.16 || 10;
+  const plotLeft = 76, plotRight = Math.max(180, w - 136);
+  const x = (i) => plotLeft + (plotRight - plotLeft) * (i / Math.max(1, series.length - 1));
+  const y = (v) => 16 + (h - 48) * (1 - (v - min + pad) / (max - min + pad * 2));
+  ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
+  [max, (max + min) / 2, min].forEach((v) => {
+    ctx.strokeStyle = 'rgba(243,236,217,.10)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(plotLeft, y(v)); ctx.lineTo(plotRight, y(v)); ctx.stroke();
+    ctx.fillStyle = '#c8d8bd'; ctx.fillText(fmt(v), 2, y(v) + 4);
+  });
+  if (min < 0 && max > 0) {
+    ctx.strokeStyle = 'rgba(255,176,46,.45)';
+    ctx.beginPath(); ctx.moveTo(plotLeft, y(0)); ctx.lineTo(plotRight, y(0)); ctx.stroke();
+  }
   const line = (key, color, width, dash) => {
     ctx.strokeStyle = color; ctx.lineWidth = width || 2.5;
     ctx.setLineDash(dash || []); ctx.beginPath();
     series.forEach((s, i) => { const px = x(i), py = y(s[key]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.stroke(); ctx.setLineDash([]);
   };
-  // area fill under the plugged line
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(166,255,62,.18)');
-  grad.addColorStop(0.55, 'rgba(255,176,46,.08)');
-  grad.addColorStop(1, 'rgba(255,176,46,0)');
+  // Fill only the gap the plugging buys back, not the whole area under the line.
   ctx.beginPath();
   series.forEach((s, i) => { const px = x(i), py = y(s.plugged); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
-  ctx.lineTo(x(series.length - 1), h - 30); ctx.lineTo(x(0), h - 30); ctx.closePath();
-  ctx.fillStyle = grad; ctx.fill();
-  line('balance', '#d8e6c3', 2, [6, 5]);
-line('plugged', '#a6ff3e', 3.5);
+  for (let i = series.length - 1; i >= 0; i--) ctx.lineTo(x(i), y(series[i].balance));
+  ctx.closePath(); ctx.fillStyle = 'rgba(166,255,62,.14)'; ctx.fill();
+  line('balance', '#ffb02e', 2.5, [7, 5]);
+  line('plugged', '#a6ff3e', 3.5);
   const last = series[series.length - 1];
-  // payday rule at the end of the projection
-  ctx.strokeStyle = 'rgba(255,176,46,.75)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(plotRight, 10); ctx.lineTo(plotRight, h - 30); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,176,46,.65)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(plotRight, 12); ctx.lineTo(plotRight, h - 32); ctx.stroke();
   ctx.setLineDash([]);
-  // end labels in the right gutter, kept apart so they never collide
-  let yPlug = Math.max(18, y(last.plugged));
-  let yBal = Math.min(h - 36, y(last.balance));
-  if (yBal - yPlug < 22) { const mid = (yPlug + yBal) / 2; yPlug = mid - 11; yBal = mid + 11; }
-  ctx.font = '700 14px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillStyle = '#a6ff3e'; ctx.fillText(fmt(last.plugged), plotRight + 10, yPlug + 5);
-  ctx.fillStyle = '#f3ecd9'; ctx.fillText(fmt(last.balance), plotRight + 10, yBal + 5);
+  let yPlug = Math.max(22, y(last.plugged));
+  let yBal = Math.min(h - 40, y(last.balance));
+  if (yBal - yPlug < 30) { const mid = (yPlug + yBal) / 2; yPlug = mid - 15; yBal = mid + 15; }
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(166,255,62,.7)';
+  ctx.beginPath(); ctx.moveTo(plotRight, y(last.plugged)); ctx.lineTo(plotRight + 8, yPlug); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,176,46,.7)';
+  ctx.beginPath(); ctx.moveTo(plotRight, y(last.balance)); ctx.lineTo(plotRight + 8, yBal); ctx.stroke();
+  ctx.font = '700 14px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#a6ff3e'; ctx.fillText(fmt(last.plugged), plotRight + 12, yPlug + 5);
+  ctx.fillStyle = '#ffb02e'; ctx.fillText(fmt(last.balance), plotRight + 12, yBal + 5);
   // payday marker at the end of the projection
   const px = x(series.length - 1), py = y(last.plugged);
   ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
@@ -586,7 +592,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     // Lock the box so decoding glyphs can never shift layout or rewrap lines.
     el.style.minHeight = el.offsetHeight + 'px';
     el.classList.add('decrypting');
-    const dur = Math.max(600, Math.min(900, 420 + total * 14));
+    const dur = Math.max(240, Math.min(420, 180 + total * 6));
     let raf = 0, lastGlyphAt = 0, glyphs = null;
     const settle = () => {
       cancelAnimationFrame(raf);
@@ -600,7 +606,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
       const eased = 1 - Math.pow(1 - k, 3); // easeOutCubic: fast start, gentle lock-in
       const settledTotal = Math.floor(total * eased);
       // Refresh unsettled glyphs at most every 34ms — decoding, not flicker.
-      if (!glyphs || now - lastGlyphAt >= 34) {
+      if (!glyphs || now - lastGlyphAt >= 50) {
         lastGlyphAt = now;
         glyphs = nodes.map(({ final }) => [...final].map(glyphFor).join(''));
       }
@@ -615,7 +621,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     };
     const t0 = performance.now();
     raf = requestAnimationFrame(step);
-  }), { threshold: 0.4 });
+  }), { threshold: 0.25 });
   targets.forEach((t) => io.observe(t));
 })();
 
