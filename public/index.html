@@ -22,7 +22,6 @@
 </header>
 
 <section class="hero">
-  <canvas id="heroOrb" class="hero-orb" aria-hidden="true"></canvas>
   <div class="hero-copy reveal">
     <p class="tag">Personal money-leak guardian</p>
     <h1>Your money<br>is leaking.<br>PLUG finds it,<br>proves it, and<br><em>plugs it.</em></h1>
@@ -41,6 +40,8 @@
     </ol>
   </div>
 
+  <div class="hero-side">
+  <canvas id="heroOrb" class="hero-orb" aria-hidden="true"></canvas>
   <div class="dash reveal is-loading" id="dash" aria-label="Money leak dashboard" aria-busy="true">
     <p class="dash-chip" id="dashChip">Loading your leaks…</p>
     <p class="dash-num" id="leakNum">…</p>
@@ -58,6 +59,7 @@
     </div>
     <p class="cat-title">spending, last 30 days</p>
     <div id="catBars" class="cat-bars"><p class="cat-empty">Loading…</p></div>
+  </div>
   </div>
 </section>
 
