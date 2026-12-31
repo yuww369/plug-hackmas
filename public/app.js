@@ -516,7 +516,13 @@ document.querySelectorAll('.reveal').forEach((el) => {
     let ticking = false;
     addEventListener('scroll', () => {
       if (ticking) return; ticking = true;
-      requestAnimationFrame(() => { draw(); ticking = false; });
+      requestAnimationFrame(() => {
+        draw();
+        // specular band travels slowly across every glass pane on scroll
+        const sheen = 8 + ((scrollY * 0.035) % 84);
+        document.documentElement.style.setProperty('--scroll-sheen', sheen.toFixed(1) + '%');
+        ticking = false;
+      });
     }, { passive: true });
   }
   addEventListener('resize', build);
@@ -623,8 +629,17 @@ document.querySelectorAll('.reveal').forEach((el) => {
   }
   function play() { if (!raf && !reducedMotion && visible && !document.hidden) raf = requestAnimationFrame(frame); }
   if (fine && !reducedMotion) {
-    // Tilt only: the orb and dashboard lean a few degrees toward the
-    // cursor. No light follows the cursor and clicks do nothing.
+    // Tilt only: the orb, dashboard and whichever glass pane is under
+    // the cursor lean a degree or two, and that pane's front-surface
+    // reflection pools where the cursor is. No light follows the
+    // cursor across the background and clicks do nothing.
+    let glassPane = null;
+    const resetPane = () => {
+      if (!glassPane) return;
+      glassPane.style.setProperty('--rx', '0deg');
+      glassPane.style.setProperty('--ry', '0deg');
+      glassPane = null;
+    };
     addEventListener('pointermove', (e) => {
       wantY = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
       wantX = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2));
@@ -632,6 +647,19 @@ document.querySelectorAll('.reveal').forEach((el) => {
       if (dash && scrollY < innerHeight) {
         dash.style.transform = 'perspective(1200px) rotateY(' + (wantY * 2.2).toFixed(2) +
           'deg) rotateX(' + (-wantX * 1.6).toFixed(2) + 'deg)';
+      }
+      const pane = e.target && e.target.closest
+        ? e.target.closest('.leak,.empty-card,.chart-wrap,.flat,.step-visual,.connectors li')
+        : null;
+      if (pane !== glassPane) { resetPane(); glassPane = pane; }
+      if (pane) {
+        const r = pane.getBoundingClientRect();
+        const px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        const py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+        pane.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+        pane.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+        pane.style.setProperty('--ry', ((px - 0.5) * 2.4).toFixed(2) + 'deg');
+        pane.style.setProperty('--rx', ((0.5 - py) * 1.8).toFixed(2) + 'deg');
       }
     }, { passive: true });
   }

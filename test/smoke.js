@@ -347,12 +347,23 @@ async function httpTests() {
     check('professional 3D depth: glass bevel, parallax layers, hero orb', () => {
       const css3 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
       const home3 = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-      assert(/--bevel:inset 0 1px 0/.test(css3) && /--lift:0 2px 6px/.test(css3)); // thick glass, layered cast shadow
+      assert(/--bevel:inset 0 1px 0/.test(css3) && /--lift:0 1px 2px/.test(css3)); // thick glass, layered cast shadow
       assert(/\.hero-orb\{[^}]*pointer-events:none/.test(css3)); // decoration only
       assert(/id="heroOrb"/.test(home3) && /aria-hidden="true"/.test(home3));
       assert(/drawPlugOrb/.test(appJs) && /heroOrb/.test(appJs)); // canvas 3D visual, zero dependency
       assert(/farOff/.test(appJs) && /scrollY \* 0\.07/.test(appJs) && /scrollY \* 0\.22/.test(appJs)); // two parallax planes
       assert(/reducedMotion/.test(appJs) && /IntersectionObserver/.test(appJs)); // still frame + pauses off-screen
+    });
+    check('3D glass: bevel thickness, fresnel rim, travelling specular, pane tilt', () => {
+      const css4 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
+      assert(/--bevel:inset 0 1px 0 rgba\(255,255,255,\.95\)/.test(css4)); // bright top bevel face
+      assert(/inset 0 -3px 5px/.test(css4) && /--lift-hover:/.test(css4)); // dark bottom face, layered lift
+      assert(/\.leak::before/.test(css4) && /mix-blend-mode:screen/.test(css4)); // front-surface reflection
+      assert(/var\(--scroll-sheen\)/.test(css4) && /--scroll-sheen/.test(appJs)); // specular travels on scroll
+      assert(/\.leak::after/.test(css4) && /inset 0 10px 22px/.test(css4)); // fresnel rim + refraction band
+      assert(/rotateX\(var\(--rx\)\) rotateY\(var\(--ry\)\)/.test(css4)); // pane tilt transform
+      assert(/closest\('\.leak,\.empty-card/.test(appJs) && /--mx/.test(appJs)); // cursor pools reflection on pane only
+      assert(/prefers-reduced-motion:reduce\)\{[\s\S]*--rx:0deg/.test(css4)); // still under reduced motion
     });
     check('leak cards use plain labels', () =>
       assert(/You lose/.test(appJs) && /card-label">Proof</.test(appJs) &&
