@@ -85,9 +85,10 @@ DEMO to LIVE. Create the nightly Sprite automation:
 
 ## Demo video
 
-[Watch the 62-second demo video](https://plug-cao76.sprites.app/demo-video.mp4), load demo
-month, leaks with evidence, agent chat preparing an approval, scheduled
-patrol status, and the live Box/Pinecone/Deepgram/Gemini connectors.
+[Watch the 30-second demo video](https://plug-cao76.sprites.app/demo-video.mp4): the
+PLUG orb finds $304.97 a month in leaks, proves each one, answers in chat,
+and plugs it with your approval, with Box, Pinecone, Deepgram, and Gemini
+connectors live.
 
 ![PLUG agent chat](demo-output/plug-upgrade-agent.png)
 
