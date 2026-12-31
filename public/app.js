@@ -549,8 +549,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
   function drawPlugOrb(t) {
     if (!size) return;
     const cx = size / 2, cy = size / 2;
-    const R = size * 0.30;
-    const bob = reducedMotion ? 0 : Math.sin(t * 0.0009) * size * 0.012;
+    const R = size * 0.32;
+    const bob = reducedMotion ? 0 : Math.sin(t * 0.0009) * size * 0.007;
     const oy = cy + bob;
     ctx.clearRect(0, 0, size, size);
     // cast shadow on the glyph wall below
@@ -561,8 +561,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
     // orbit ring behind the orb
     const ring = (front) => {
       ctx.save();
-      ctx.translate(cx, oy); ctx.rotate(-0.32 + tiltY * 0.4);
-      ctx.scale(1, 0.34);
+      ctx.translate(cx, oy); ctx.rotate(-0.12 + tiltY * 0.08);
+      ctx.scale(1, 0.30);
       ctx.beginPath();
       ctx.arc(0, 0, R * 1.42, front ? 0.15 : Math.PI + 0.15, front ? Math.PI - 0.15 : Math.PI * 2 - 0.15);
       ctx.restore();
@@ -587,8 +587,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
     ctx.beginPath(); ctx.arc(cx, oy, R, 0, Math.PI * 2); ctx.fill();
     // plug mark inside the glass, tilting with the cursor
     ctx.save();
-    ctx.translate(cx + tiltY * R * 0.35, oy + tiltX * R * 0.35);
-    ctx.rotate(tiltY * 0.35);
+    ctx.translate(cx + tiltY * R * 0.10, oy + tiltX * R * 0.10);
+    ctx.rotate(tiltY * 0.10);
     const u = R / 50;
     const plugGrad = ctx.createLinearGradient(-26 * u, -34 * u, 26 * u, 34 * u);
     plugGrad.addColorStop(0, '#f3ecd9'); plugGrad.addColorStop(0.55, '#a6ff3e'); plugGrad.addColorStop(1, '#ffb02e');
@@ -601,7 +601,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     ctx.lineTo(24 * u, -4 * u);
     ctx.arc(0, -4 * u, 24 * u, 0, Math.PI, false);
     ctx.lineTo(-24 * u, -14 * u);
-    ctx.moveTo(0, 20 * u); ctx.quadraticCurveTo(2 * u, 30 * u, -6 * u, 38 * u);
+    ctx.moveTo(0, 20 * u); ctx.quadraticCurveTo(1 * u, 30 * u, 0, 38 * u);
     ctx.stroke();
     ctx.restore();
     // rim reflections: lime upper-left, amber lower-right

@@ -352,6 +352,8 @@ async function httpTests() {
       assert(/id="heroOrb"/.test(home3) && /aria-hidden="true"/.test(home3));
       assert(/drawPlugOrb/.test(appJs) && /heroOrb/.test(appJs)); // canvas 3D visual, zero dependency
       assert(/\.hero-side\{[^}]*flex-direction:column/.test(css3) && !/\.hero-orb\{position:absolute/.test(css3)); // orb has dedicated space, never covered by dashboard
+      assert(/\.hero-side\{[^}]*align-items:center/.test(css3) && /\.hero-orb\{[^}]*align-self:center[^}]*margin:-8px auto -34px/.test(css3)); // orb exactly centred on the dashboard column axis
+      assert(/ctx\.rotate\(-0\.12/.test(appJs) && /tiltY \* R \* 0\.10/.test(appJs)); // near-level orbit, plug mark stays optically centred
       assert(/farOff/.test(appJs) && /scrollY \* 0\.07/.test(appJs) && /scrollY \* 0\.22/.test(appJs)); // two parallax planes
       assert(/reducedMotion/.test(appJs) && /IntersectionObserver/.test(appJs)); // still frame + pauses off-screen
     });
