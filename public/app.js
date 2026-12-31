@@ -498,20 +498,32 @@ document.querySelectorAll('.reveal').forEach((el) => {
   /* Cursor light: a very faint radial brightening of the glyph wall
      around the pointer, like a soft lamp held over ciphertext. No ring,
      no dot, no click effect, no trail. Radius 130px, a plateau of
-     alpha 0.14 out to ~58%, then a feathered fade to nothing, so the
-     glyphs near the cursor read slightly brighter and nothing else
-     changes. Mouse/pen only; touch never triggers it. */
-  let cursor = null; // {x, y} in viewport coords, null when pointer is away
+     alpha 0.08 out to ~58%, then a smoothstep feather to nothing, so
+     the glyphs near the cursor read slightly brighter and no disc edge
+     is ever visible. The light eases after the pointer and fades in
+     and out gently; held still it is perfectly stable, no pulse.
+     Mouse/pen only; touch never triggers it. */
+  let cursor = null; // {x, y} target in viewport coords, null when away
+  let light = null; // eased {x, y} actually drawn
+  let strength = 0; // 0..1 fade, so it never pops in or out
   let rafId = 0;
   function drawCursorLight() {
-    if (!cursor) return;
+    if (!light || strength <= 0.001) return;
     const R = 130;
-    const glow = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, R);
-    glow.addColorStop(0, 'rgba(190,255,140,0.14)');
-    glow.addColorStop(0.58, 'rgba(190,255,140,0.14)');
-    glow.addColorStop(1, 'rgba(190,255,140,0)');
+    const a = 0.08 * strength;
+    const glow = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, R);
+    glow.addColorStop(0, `rgba(145,235,150,${a})`);
+    glow.addColorStop(0.58, `rgba(145,235,150,${a})`);
+    glow.addColorStop(0.68, `rgba(145,235,150,${a * 0.92})`);
+    glow.addColorStop(0.78, `rgba(145,235,150,${a * 0.68})`);
+    glow.addColorStop(0.87, `rgba(145,235,150,${a * 0.4})`);
+    glow.addColorStop(0.95, `rgba(145,235,150,${a * 0.15})`);
+    glow.addColorStop(1, 'rgba(145,235,150,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; // lifts glyphs, not the void
     ctx.fillStyle = glow;
-    ctx.fillRect(cursor.x - R, cursor.y - R, R * 2, R * 2);
+    ctx.fillRect(light.x - R, light.y - R, R * 2, R * 2);
+    ctx.restore();
   }
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
@@ -522,20 +534,43 @@ document.querySelectorAll('.reveal').forEach((el) => {
     }
     drawCursorLight();
   }
+  function animateLight() {
+    rafId = 0;
+    const goal = cursor ? 1 : 0;
+    strength += (goal - strength) * 0.16;
+    if (Math.abs(goal - strength) < 0.01) strength = goal;
+    let settled = strength === goal;
+    if (cursor) {
+      if (!light) light = { x: cursor.x, y: cursor.y };
+      const dx = cursor.x - light.x, dy = cursor.y - light.y;
+      light.x += dx * 0.35; light.y += dy * 0.35;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) settled = false;
+      else { light.x = cursor.x; light.y = cursor.y; }
+    }
+    draw();
+    if (!settled) rafId = requestAnimationFrame(animateLight);
+    else if (!cursor) light = null;
+  }
   function scheduleDraw() {
     if (rafId) return;
-    rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
+    rafId = requestAnimationFrame(animateLight);
   }
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     cursor = { x: e.clientX, y: e.clientY };
+    if (reducedMotion) { light = { x: cursor.x, y: cursor.y }; strength = 1; draw(); return; }
     scheduleDraw();
   }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => {
     cursor = null;
+    if (reducedMotion) { strength = 0; light = null; draw(); return; }
     scheduleDraw();
   }, { passive: true });
-  addEventListener('blur', () => { cursor = null; scheduleDraw(); });
+  addEventListener('blur', () => {
+    cursor = null;
+    if (reducedMotion) { strength = 0; light = null; draw(); return; }
+    scheduleDraw();
+  });
   if (!reducedMotion) {
     let ticking = false;
     addEventListener('scroll', () => {

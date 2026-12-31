@@ -337,8 +337,11 @@ async function httpTests() {
     });
     check('background is a faint cursor light, no click wave', () => {
       assert(/drawCursorLight/.test(appJs) && /const R = 130/.test(appJs));
-      assert(/rgba\(190,255,140,0\.14\)/.test(appJs) &&
-        /addColorStop\(0\.58/.test(appJs));
+      assert(/const a = 0\.08 \* strength/.test(appJs) &&
+        /rgba\(145,235,150/.test(appJs) &&
+        /addColorStop\(0\.58/.test(appJs) &&
+        /addColorStop\(0\.95/.test(appJs) &&
+        /globalCompositeOperation = 'lighter'/.test(appJs));
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
       assert(/pointerType === 'touch'/.test(appJs)); // touch never triggers
     });
