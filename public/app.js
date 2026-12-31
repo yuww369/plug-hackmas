@@ -32,7 +32,7 @@ async function loadDemo(btn) {
   try {
     render(await api('/api/demo/load', { method: 'POST', body: '{}' }));
     await runPatrol(false);
-    toast('Demo month loaded — leaks found, briefing ready.');
+    toast('Demo loaded.');
     document.getElementById('leaks-section').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   } catch (e) { toast(e.message); }
   finally { busy(btn, false); demoInFlight = false; }
@@ -105,7 +105,7 @@ function renderDashboard(a) {
   const cats = Object.entries(a.byCategory || {})
     .filter(([k]) => k !== 'income').sort((x, y) => y[1] - x[1]).slice(0, 5);
   const wrap = $('catBars');
-  if (!cats.length) { wrap.innerHTML = '<p class="cat-empty">Load the demo month to see your spending shape.</p>'; return; }
+  if (!cats.length) { wrap.innerHTML = '<p class="cat-empty">No data yet.</p>'; return; }
   const max = cats[0][1] || 1;
   wrap.innerHTML = cats.map(([name, amt], i) => `
     <div class="cat-row"><span class="cat-name">${esc(name)}</span>
@@ -151,19 +151,19 @@ function render(a) {
   if (!firstRender || !a.transactionCount) countUp('savedNum', a.savedMonthly);
   firstRender = false;
   $('savedLabel').textContent = a.savedMonthly > 0
-    ? `plugged per month · ${fmt(a.savedMonthly * 12)} a year back`
-    : 'plugged per month';
+    ? `plugged / month · ${fmt(a.savedMonthly * 12)}/yr back`
+    : 'plugged / month';
   renderDashboard(a);
   $('sourceLine').textContent = a.transactionCount
-    ? `${a.transactionCount} transactions (${a.source || 'loaded'}). ${a.leaks.filter((l) => !l.decision).length} open leaks, ${a.leaks.filter((l) => l.decision === 'approved').length} plugged.`
-    : 'No data yet. Load the demo month, or paste your own transactions below.';
+    ? `${a.transactionCount} transactions · ${a.leaks.filter((l) => !l.decision).length} open · ${a.leaks.filter((l) => l.decision === 'approved').length} plugged`
+    : 'No bank or wallet needed. One click:';
   if (a.leaksTotal && a.leaksTotal > a.leaks.length) {
-    $('sourceLine').textContent += ` Showing the top ${a.leaks.length} of ${a.leaksTotal} leaks by monthly impact.`;
+    $('sourceLine').textContent += ` Top ${a.leaks.length} of ${a.leaksTotal}.`;
   }
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Good news — nothing is leaking in this data. Add more history if you want a deeper check.' : 'First time? Click the demo and PLUG will find example leaks in seconds. Or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example">Paste format example:<br><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="pill pill-dark" data-demo>Load demo month</button> <a class="pill pill-outline" href="#add">Paste my transactions</a>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="pill pill-dark" data-demo>Load demo month</button> <a class="pill pill-outline" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
@@ -179,20 +179,20 @@ function render(a) {
             <div class="badges">
               <span class="badge">${esc(l.kind.replace(/-/g, ' '))}</span>
               <span class="badge" title="Confidence means how sure PLUG is">${Math.round(l.confidence * 100)}% sure</span>
-              ${l.decision ? `<span class="badge state-${l.decision}"><span class="dot"></span>${l.decision}</span>` : '<span class="badge awaiting"><span class="dot"></span>awaiting your approval</span>'}
+              ${l.decision ? `<span class="badge state-${l.decision}"><span class="dot"></span>${l.decision}</span>` : '<span class="badge awaiting"><span class="dot"></span>needs your OK</span>'}
             </div>
-            <p class="card-label">Proof — why PLUG flagged this</p>
+            <p class="card-label">Proof</p>
             <div class="evidence">${esc(l.evidence)}</div>
-            <p class="card-label">What to do</p>
+            <p class="card-label">Fix</p>
             <p class="rec">${esc(l.recommendation)}</p>
-            <details><summary>See the ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
+            <details><summary>Ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
           </div>
           <div class="leak-side">
             <div class="lose-label">You lose</div>
             <div class="leak-amount">${fmt(l.monthly)}<small>/mo</small></div>
-            <div class="leak-year">That is ${fmt(l.yearly)} every year</div>
+            <div class="leak-year">${fmt(l.yearly)}/yr</div>
             <div class="share">
-              <div class="share-head"><span>Part of your total leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
+              <div class="share-head"><span>share of leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
               <div class="share-track"><div class="share-fill" style="width:${Math.max(4, Math.round(l.monthly / maxMonthly * 100))}%"></div></div>
             </div>
             ${sparkline(l)}
@@ -200,7 +200,6 @@ function render(a) {
               <button class="pill pill-cobalt" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
               <button class="pill pill-soft" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
             </div>
-            <p class="decision-help">Approve = count this as plugged and saved.<br>Reject = keep paying, PLUG never nags again.</p>
           </div>
         </div>
       </article>`; }).join('');
@@ -220,17 +219,15 @@ function render(a) {
   }
 
   if (a.patrol && $('patrolStatus')) {
-    $('patrolStatus').textContent = 'Nightly check (patrol) schedule: ' + a.patrol.schedule +
-      ' · Next: ' + new Date(a.patrol.nextAt).toUTCString() +
-      (a.patrol.lastAt ? ' · Last: ' + new Date(a.patrol.lastAt).toUTCString() +
-        ' (' + a.patrol.lastSource + ', ' + a.patrol.openLeaks + ' open leaks)' : ' · No patrol run yet');
+    $('patrolStatus').textContent = 'Nightly patrol · next ' + new Date(a.patrol.nextAt).toUTCString() +
+      (a.patrol.lastAt ? ' · last ' + new Date(a.patrol.lastAt).toUTCString() : '');
   }
   const f = a.forecast;
   $('forecastHint').innerHTML = a.transactionCount ? `<span class="bar">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
   $('forecastFacts').innerHTML = a.transactionCount ? `
-    <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>left at payday if nothing changes</span></div>
-    <div class="fact good"><b>${fmt(f.projectedPlugged)}</b><span>left at payday if you plug every leak</span></div>
-    <div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest your money gets (${esc(f.lowPoint.date || '')})</span></div>` : '';
+    <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>at payday, as-is</span></div>
+    <div class="fact good"><b>${fmt(f.projectedPlugged)}</b><span>at payday, plugged</span></div>
+    <div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest point (${esc(f.lowPoint.date || '')})</span></div>` : '';
   drawChart(f.series || []);
 }
 
@@ -245,7 +242,7 @@ function drawChart(series) {
   ctx.clearRect(0, 0, w, h);
   if (!series.length) {
     ctx.fillStyle = '#d8e6c3'; ctx.font = '14px Sometype, monospace';
-    ctx.fillText('Load data to see your projected balance to payday.', 12, 30);
+    ctx.fillText('Load data first.', 12, 30);
     return;
   }
   const vals = series.flatMap((s) => [s.balance, s.plugged, 0]);
@@ -306,9 +303,9 @@ async function loadStatus() {
   $('connectors').innerHTML = s.connectors.map((c) => `
     <li class="reveal in"><span class="conn-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${CONN_ICONS[c.name] || CONN_ICONS.box}</svg></span>
     <span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
-    <span class="status-pill ${c.status}"><span class="dot"></span>${c.status.toUpperCase()}${c.status === 'live' ? ' — working now' : ''}</span></li>`).join('');
+    <span class="status-pill ${c.status}"><span class="dot"></span>${c.status.toUpperCase()}</span></li>`).join('');
   const dg = s.connectors.find((c) => c.name === 'deepgram');
-  $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram voice, live.' : 'Browser voice (Deepgram demo).';
+  $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram, live.' : 'Browser voice.';
 }
 async function refresh() { render(await api('/api/analysis')); }
 
@@ -318,7 +315,7 @@ bindDemoButtons(document);
 $('resetBtn').addEventListener('click', async () => {
   try {
     render(await api('/api/reset', { method: 'POST', body: '{}' }));
-    $('briefing').textContent = 'Reset. Load the demo month to start again.';
+    $('briefing').textContent = 'Reset. Load the demo to start again.';
     $('answer').textContent = '';
     toast('Demo data reset.');
   } catch (err) { toast(err.message); }
@@ -354,7 +351,7 @@ $('speakBtn').addEventListener('click', async (e) => {
 $('askForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = $('askInput').value.trim();
-  if (!q) { $('answer').textContent = 'Ask me where your money went, what your biggest leak is, or when payday lands.'; return; }
+  if (!q) { $('answer').textContent = 'Try: “Where did my money go?”'; return; }
   try {
     const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
     $('answer').textContent = r.answer;
@@ -616,7 +613,7 @@ async function sendChat(text) {
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
         '<div class="row"><button class="pill pill-cobalt" data-chat-decide="approved">Approve &amp; plug it</button>' +
         '<button class="pill pill-soft" data-chat-decide="rejected">Reject — keep paying</button></div>' +
-        '<p class="decision-help">Approve = count it as plugged. Reject = never nag again.</p>';
+        '';
       log.appendChild(box);
       log.scrollTop = log.scrollHeight;
       box.querySelectorAll('[data-chat-decide]').forEach((btn) => {
