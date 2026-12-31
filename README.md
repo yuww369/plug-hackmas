@@ -85,7 +85,7 @@ DEMO to LIVE. Create the nightly Sprite automation:
 
 ## Demo video
 
-[Watch the 30-second demo video](https://plug-cao76.sprites.app/demo-video.mp4?v=5): the
+[Watch the 30-second demo video](https://plug-cao76.sprites.app/demo-video.mp4?v=6): the
 PLUG orb finds $304.97 a month in leaks, proves each one, answers in chat,
 and plugs it with your approval, with Box, Pinecone, Deepgram, and Gemini
 connectors live.
