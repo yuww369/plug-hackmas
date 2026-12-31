@@ -471,7 +471,8 @@ function fullAnalysis() {
   const topCats = Object.fromEntries(Object.entries(byCategory)
     .sort((x, y) => y[1] - x[1]).slice(0, 50));
   const out = { ...a, forecast: f, byCategory: topCats, savedMonthly: state.savedMonthly, savedTotal: state.savedTotal,
-    transactionCount: state.transactions.length, source: state.source };
+    transactionCount: state.transactions.length, source: state.source,
+    patrol: patrolInfo() };
   out.briefing = briefingText(out);
   return out;
 }
@@ -486,6 +487,132 @@ function briefingText(a) {
     `Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, in ${a.forecast.daysToPayday} days. ` +
     `Projected balance at payday ${usd(a.forecast.projectedAtPayday)}, or ${usd(a.forecast.projectedPlugged)} if you plug every open leak. ` +
     `So far you have plugged ${usd(a.savedMonthly)} a month. Nothing moves without your approval.`;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Scheduled night patrol + agent chat (deterministic, honest)         */
+/* ------------------------------------------------------------------ */
+const PATROL_CRON = '0 23 * * *'; // 23:00 UTC daily = 06:00 WIB briefing
+function nextPatrolAt(from) {
+  const d = new Date(from || Date.now());
+  const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 0, 0));
+  if (next <= d) next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString();
+}
+function patrolInfo() {
+  const last = state.patrols.length ? state.patrols[state.patrols.length - 1] : null;
+  return {
+    schedule: 'Daily 23:00 UTC (Sprite automation cron "' + PATROL_CRON + '")',
+    cron: PATROL_CRON,
+    nextAt: nextPatrolAt(),
+    lastAt: last ? last.at : null,
+    lastSource: last ? (last.source || 'manual') : null,
+    openLeaks: last ? last.openLeaks : null,
+    leakingMonthly: last ? last.leakingMonthly : null,
+    briefing: last ? last.briefing : null,
+    runs: state.patrols.length,
+  };
+}
+async function runPatrol(source) {
+  const a = fullAnalysis();
+  const briefing = briefingText(a);
+  const patrol = { at: new Date().toISOString(), source: source || 'manual',
+    leakingMonthly: a.totalLeakingMonthly,
+    openLeaks: a.leaks.filter((l) => !l.decision).length, briefing };
+  state.patrols.push(patrol);
+  const mem = await remember({ id: 'patrol-' + Date.now(), text: briefing, metadata: { kind: 'patrol' } });
+  saveState(state);
+  return { patrol, memory: mem, analysis: fullAnalysis() };
+}
+
+/* Agent chat: answers only from the live analysis. No LLM connector is
+ * connected, so PLUG says so plainly instead of pretending. Every number
+ * below is read from the leak engine / forecast, never invented. */
+function agentChat(text) {
+  const a = fullAnalysis();
+  const q = String(text || '').slice(0, 2000).toLowerCase().trim();
+  const open = a.leaks.filter((l) => !l.decision);
+  const suggestions = ['What is my biggest leak?', 'What should I plug next?',
+    'How much am I leaking?', 'Will I make it to payday?',
+    'When is the next patrol?', 'Which connectors are live?'];
+  const reply = (answer, proposal) => ({
+    answer, mode: 'deterministic',
+    label: 'Deterministic agent — answers from your live leak analysis, no LLM guessing.',
+    suggestions, proposal: proposal || null,
+  });
+  if (!q || /^(hi|hello|hey|yo)\b/.test(q)) {
+    return reply(a.transactionCount
+      ? `Hey. I am PLUG, your money-leak guardian. Right now you are leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, and you have plugged ${usd(a.savedMonthly)} a month so far. Ask me for your biggest leak, or say "plug next" and I will prepare the next approval.`
+      : 'Hey. I am PLUG, your money-leak guardian. Load the demo month or paste your transactions, then ask me where your money leaks.');
+  }
+  if (/help|what can you do|commands/.test(q)) {
+    return reply('I can tell you your biggest leak, total leaking per month and year, what to plug next, your payday forecast, where your money went, connector status, and patrol schedule. Say "plug next" and I prepare an approval — nothing moves until you approve it.');
+  }
+  if (/connector|live|box|pinecone|deepgram|api key/.test(q)) {
+    const live = connectorStatus();
+    return reply(live.length
+      ? `Live connectors: ${live.map((c) => c.name + ' (' + c.role + ')').join('; ')}. No API key lives in this Sprite — the gateway attaches keys outside it.`
+      : 'No connector is live in this run, so memory, voice, and archive use labelled local fallbacks. The leak engine still works fully.');
+  }
+  if (/patrol|schedule|when.*(run|check)|night/.test(q)) {
+    const info = patrolInfo();
+    return reply(`I patrol on a schedule: ${info.schedule}. Next patrol ${info.nextAt}. ` +
+      (info.lastAt ? `Last patrol ${info.lastAt} (${info.lastSource}) found ${info.openLeaks} open leaks leaking ${usd(info.leakingMonthly)} a month. ` : 'No patrol has run yet in this data. ') +
+      'You can also press "Run night patrol" any time.');
+  }
+  if (!a.transactionCount) {
+    return reply('I have no transactions to read yet. Load the demo month or paste your own, and I will answer with your real numbers.');
+  }
+  // Prepare an approval from chat: propose, never execute.
+  const wantsPlug = /(plug|approve|cancel|fix|stop).*(next|it|that|biggest|worst|first)|what should i (do|plug)|next (action|step|move)/.test(q);
+  const merchantHit = open.find((l) => q.includes(l.merchant.toLowerCase().split(/[ —-]/)[0]) && l.merchant.length > 3);
+  if (wantsPlug || (/^(approve|plug|cancel|reject)/.test(q) && (merchantHit || /next|biggest|it/.test(q)))) {
+    const target = merchantHit || a.biggest;
+    if (!target) return reply('No open leaks left to plug. Everything found is decided. I will keep patrolling.');
+    return reply(
+      `Next plug: ${target.title}. That is ${usd(target.monthly)} a month, ${usd(target.yearly)} a year, ${Math.round(target.confidence * 100)}% confidence. ` +
+      `Prepared action: ${target.action.label}. I have not done anything yet — approve below and I count it as plugged, reject and I never nag about it again.`,
+      { leakId: target.id, merchant: target.merchant, monthly: target.monthly,
+        yearly: target.yearly, actionLabel: target.action.label,
+        draft: target.action.draft });
+  }
+  if (/biggest|worst|largest|top leak/.test(q)) {
+    return reply(a.biggest
+      ? `Your biggest open leak is ${a.biggest.title}: ${usd(a.biggest.monthly)} a month, ${usd(a.biggest.yearly)} a year. Evidence: ${a.biggest.evidence.split('\n')[0]}. Say "plug next" and I prepare the approval.`
+      : 'No open leaks right now. Everything found is already decided.');
+  }
+  if (/how much|total|leaking|leak.*(month|year)/.test(q)) {
+    return reply(`You are leaking ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year, across ${open.length} open leaks. ` +
+      (open.length ? `Top three: ${open.slice(0, 3).map((l) => l.merchant + ' ' + usd(l.monthly) + '/mo').join(', ')}. ` : '') +
+      `Already plugged: ${usd(a.savedMonthly)} a month.`);
+  }
+  if (/list|all leaks|show.*leak/.test(q)) {
+    return reply(open.length
+      ? `Open leaks, biggest first: ${open.map((l, i) => `${i + 1}. ${l.merchant} ${usd(l.monthly)}/mo (${l.kind.replace(/-/g, ' ')})`).join(' ')}`
+      : 'No open leaks. Load fresh transactions and I will hunt again.');
+  }
+  if (/payday|balance|forecast|run out|make it/.test(q)) {
+    return reply(`Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, ${a.forecast.daysToPayday} days away. ` +
+      `Projected at payday: ${usd(a.forecast.projectedAtPayday)} as-is, ${usd(a.forecast.projectedPlugged)} if every open leak is plugged — a ${usd(a.forecast.projectedPlugged - a.forecast.projectedAtPayday)} difference. ` +
+      `Lowest point ${usd(a.forecast.lowPoint.balance)}${a.forecast.lowPoint.date ? ' on ' + a.forecast.lowPoint.date : ''}.`);
+  }
+  if (/where.*money|spend|spent|categor/.test(q)) {
+    const top = Object.entries(a.byCategory).sort((x, y) => y[1] - x[1]).slice(0, 4)
+      .map(([c, v]) => `${c} ${usd(v)}`).join(', ');
+    return reply(top
+      ? `Last 30 days, biggest categories: ${top}. Separate from normal spending, ${usd(a.totalLeakingMonthly)} a month is leaking through ${open.length} open leaks.`
+      : 'No spending in the last 30 days in this data.');
+  }
+  if (/saved|plugged so far|progress/.test(q)) {
+    return reply(`You have plugged ${usd(a.savedMonthly)} a month so far (${usd(a.savedMonthly * 12)} a year back). Still leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks.`);
+  }
+  if (merchantHit) {
+    const l = merchantHit;
+    return reply(`${l.title}: ${usd(l.monthly)} a month, ${usd(l.yearly)} a year, ${Math.round(l.confidence * 100)}% confidence. ${l.recommendation} Say "plug ${l.merchant}" and I prepare the approval.`);
+  }
+  return reply(`Here is where you stand: leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, balance ${usd(a.forecast.balance)}, payday ${a.forecast.nextPayday}. ` +
+    'Try "biggest leak", "plug next", "payday forecast", or "list leaks" — I answer from your data, not from a script.');
 }
 
 /* ------------------------------------------------------------------ */
@@ -694,7 +821,7 @@ async function handle(req, res, p) {
     if (p === '/favicon.ico') {
       return send(res, 200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#ff4fd8"/><path d="M11 6v7M21 6v7M8 13h16v3a8 8 0 0 1-16 0zM16 24v4" stroke="#160d40" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>', 'image/svg+xml');
     }
-    const POST_ONLY = ['/api/demo/load', '/api/reset', '/api/ingest', '/api/receipt', '/api/archive', '/api/patrol', '/api/ask', '/api/tts', '/api/stt'];
+    const POST_ONLY = ['/api/demo/load', '/api/reset', '/api/ingest', '/api/receipt', '/api/archive', '/api/patrol', '/api/ask', '/api/agent', '/api/tts', '/api/stt'];
     const GET_ONLY = ['/api/status', '/api/analysis', '/api/report'];
     if ((POST_ONLY.includes(p) || /^\/api\/leaks\/[\w-]+\/decision$/.test(p)) && req.method !== 'POST') {
       return send(res, 405, { error: 'method not allowed — use POST' });
@@ -733,6 +860,9 @@ async function handle(req, res, p) {
         zeroKey: 'No API key lives in this Sprite. Connector gateways attach keys outside the Sprite.',
         transactionCount: state.transactions.length, source: state.source,
         savedMonthly: state.savedMonthly, savedTotal: state.savedTotal,
+        patrol: patrolInfo(),
+        agent: { mode: 'deterministic', endpoint: 'POST /api/agent',
+          label: 'Deterministic agent — answers from live leak analysis, no LLM guessing.' },
       });
     }
     if (p === '/api/analysis') return send(res, 200, fullAnalysis());
@@ -885,15 +1015,18 @@ async function handle(req, res, p) {
     }
 
     if (p === '/api/patrol' && req.method === 'POST') {
-      const a = fullAnalysis();
-      const briefing = briefingText(a);
-      const patrol = { at: new Date().toISOString(), leakingMonthly: a.totalLeakingMonthly,
-        openLeaks: a.leaks.filter((l) => !l.decision).length, briefing };
-      state.patrols.push(patrol);
-      const mem = await remember({ id: 'patrol-' + Date.now(), text: briefing, metadata: { kind: 'patrol' } });
-      saveState(state);
-      return send(res, 200, { patrol, memory: mem, analysis: a,
-        scheduleHint: 'Schedule this endpoint nightly with a Sprite automation/cron: POST /api/patrol' });
+      const body = await readBody(req).catch(() => ({}));
+      const source = body && body.source === 'scheduled' ? 'scheduled' : 'manual';
+      const r = await runPatrol(source);
+      return send(res, 200, { ...r, patrolInfo: patrolInfo(),
+        scheduleHint: 'Scheduled daily 23:00 UTC via Sprite automation cron; POST /api/patrol runs it now.' });
+    }
+
+    if (p === '/api/agent' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
+      if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
+      return send(res, 200, agentChat(body.text || ''));
     }
 
     if (p === '/api/ask' && req.method === 'POST') {
@@ -977,4 +1110,4 @@ if (require.main === module) {
     server.listen(PORT, 1024, () => console.log('PLUG listening on ' + PORT));
   });
 }
-module.exports = { analyze, forecast, demoTransactions, parseIngest, briefingText };
+module.exports = { analyze, forecast, demoTransactions, parseIngest, briefingText, agentChat, nextPatrolAt, PATROL_CRON };

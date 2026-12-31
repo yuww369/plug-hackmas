@@ -193,6 +193,12 @@ function render(a) {
     });
   }
 
+  if (a.patrol && $('patrolStatus')) {
+    $('patrolStatus').textContent = 'Scheduled patrol: ' + a.patrol.schedule +
+      ' · Next: ' + new Date(a.patrol.nextAt).toUTCString() +
+      (a.patrol.lastAt ? ' · Last: ' + new Date(a.patrol.lastAt).toUTCString() +
+        ' (' + a.patrol.lastSource + ', ' + a.patrol.openLeaks + ' open leaks)' : ' · No patrol run yet');
+  }
   const f = a.forecast;
   $('forecastHint').innerHTML = a.transactionCount ? `<span class="bar">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
   $('forecastFacts').innerHTML = a.transactionCount ? `
@@ -324,7 +330,7 @@ $('askForm').addEventListener('submit', async (e) => {
   const q = $('askInput').value.trim();
   if (!q) { $('answer').textContent = 'Ask me where your money went, what your biggest leak is, or when payday lands.'; return; }
   try {
-    const r = await api('/api/ask', { method: 'POST', body: JSON.stringify({ text: q }) });
+    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
     $('answer').textContent = r.answer;
   } catch (err) { $('answer').textContent = err.message; }
 });
@@ -504,3 +510,77 @@ document.querySelectorAll('.reveal').forEach((el) => {
   }), { threshold: 0.4 });
   targets.forEach((t) => io.observe(t));
 })();
+
+/* Agent chat: deterministic answers from live analysis, approval prepared
+ * in chat and only executed when the user taps approve. */
+function chatAdd(text, who) {
+  const log = $('chatLog'); if (!log) return null;
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + who;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+function chatChips(list) {
+  const wrap = $('chatChips'); if (!wrap) return;
+  wrap.innerHTML = '';
+  (list || []).slice(0, 6).forEach((q) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chat-chip'; b.textContent = q;
+    b.addEventListener('click', () => sendChat(q));
+    wrap.appendChild(b);
+  });
+}
+async function sendChat(text) {
+  const q = String(text || '').trim();
+  if (!q) return;
+  chatAdd(q, 'user');
+  const thinking = chatAdd('Checking your leaks…', 'agent');
+  try {
+    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
+    if (thinking) thinking.textContent = r.answer;
+    if (r.label && $('agentLabel')) $('agentLabel').textContent = r.label;
+    chatChips(r.suggestions);
+    if (r.proposal) {
+      const log = $('chatLog');
+      const box = document.createElement('div');
+      box.className = 'chat-proposal';
+      box.innerHTML = '<b>Approval prepared — not executed yet</b>' +
+        esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
+        '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
+        '<div class="row"><button class="pill pill-cobalt" data-chat-decide="approved">Approve &amp; plug it</button>' +
+        '<button class="pill pill-soft" data-chat-decide="rejected">Reject — keep paying</button></div>';
+      log.appendChild(box);
+      log.scrollTop = log.scrollHeight;
+      box.querySelectorAll('[data-chat-decide]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          busy(btn, true);
+          try {
+            const d = await api('/api/leaks/' + r.proposal.leakId + '/decision', {
+              method: 'POST', body: JSON.stringify({ decision: btn.dataset.chatDecide }),
+            });
+            render(d.analysis);
+            box.innerHTML = '<b>' + (btn.dataset.chatDecide === 'approved'
+              ? 'Plugged. ' + fmt(r.proposal.monthly) + ' a month back.'
+              : 'Rejected. I will not nag about this one again.') + '</b>';
+            chatAdd(btn.dataset.chatDecide === 'approved'
+              ? 'Done — decision saved to memory (' + d.memory.mode + '). Ask "plug next" for the next one.'
+              : 'Understood. Decision saved to memory (' + d.memory.mode + ').', 'agent');
+          } catch (e) { toast(e.message); busy(btn, false); }
+        });
+      });
+    }
+  } catch (e) {
+    if (thinking) thinking.textContent = 'I could not reach my own analysis: ' + e.message;
+  }
+}
+const chatForm = $('chatForm');
+if (chatForm) chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('chatInput').value;
+  $('chatInput').value = '';
+  sendChat(v);
+});
+chatChips(['What is my biggest leak?', 'What should I plug next?', 'How much am I leaking?',
+  'Will I make it to payday?', 'When is the next patrol?', 'Which connectors are live?']);

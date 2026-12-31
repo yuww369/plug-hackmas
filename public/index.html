@@ -23,6 +23,7 @@
   <nav class="nav-links" aria-label="Sections">
     <a href="#leaks-section">Leaks</a>
     <a href="#cashflow">Cashflow</a>
+    <a href="#agent-section">Agent</a>
     <a href="#briefing-section">Briefing</a>
     <a href="#proof">Proof</a>
   </nav>
@@ -167,6 +168,7 @@
           <span class="panel-badge"><span class="live-dot" aria-hidden="true"></span>Patrol ready</span>
         </div>
         <p id="briefing" class="briefing">Run the night patrol, or load data, and your briefing appears here.</p>
+        <p class="hint" id="patrolStatus" aria-live="polite">Patrol schedule loading…</p>
         <form id="askForm" class="ask">
           <label for="askInput">Ask PLUG</label>
           <div class="ask-row">
@@ -178,6 +180,35 @@
           </div>
         </form>
         <p id="answer" class="answer" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-soft" id="agent-section" aria-labelledby="agent-title">
+    <div class="page split">
+      <div class="split-text reveal">
+        <p class="eyebrow">Talk to PLUG</p>
+        <h2 id="agent-title">An agent that answers<br>from your data</h2>
+        <p class="section-sub"><span class="bar">Ask about your biggest leak, payday, or what to plug next.</span>
+          <span class="bar cyan">PLUG prepares the approval in chat — nothing moves until you approve it.</span></p>
+        <p class="hint" id="agentLabel">Deterministic agent — answers from your live leak analysis, no LLM guessing.</p>
+      </div>
+      <div class="panel agent-panel reveal">
+        <div class="panel-head">
+          <p class="panel-label">PLUG agent</p>
+          <span class="panel-badge"><span class="live-dot" aria-hidden="true"></span>On patrol</span>
+        </div>
+        <div id="chatLog" class="chat-log" aria-live="polite">
+          <div class="chat-msg agent">Hey. Load the demo month, then ask me: “What is my biggest leak?” or say “plug next”.</div>
+        </div>
+        <div class="chat-chips" id="chatChips"></div>
+        <form id="chatForm" class="ask">
+          <label for="chatInput">Message PLUG</label>
+          <div class="ask-row">
+            <input id="chatInput" type="text" maxlength="500" placeholder="What should I plug next?" autocomplete="off">
+            <button class="pill pill-dark" type="submit">Send</button>
+          </div>
+        </form>
       </div>
     </div>
   </section>

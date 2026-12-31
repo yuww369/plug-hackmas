@@ -27,9 +27,15 @@ CPU-only Sprite.
 - **Memory that learns** — decisions and plugged leaks are stored (Pinecone
   when the connector is live, labelled local fallback otherwise), with a
   running total of money saved.
-- **Night patrol** — a schedulable endpoint (`POST /api/patrol`) that runs
-  the hunt and writes your morning briefing. A "Run night patrol now" button
-  demos it live.
+- **Agent chat** — talk to PLUG in the UI. Ask for your biggest leak, total
+  leaking, payday forecast, or "plug next" and PLUG answers from your live
+  analysis and prepares the approval in chat. Honest label: deterministic
+  agent, no LLM guessing — every number comes from the leak engine.
+- **Scheduled night patrol** — runs automatically every day at 23:00 UTC
+  (06:00 WIB) via a Sprite automation cron (`0 23 * * *`) that calls
+  `POST /api/patrol` with `source: "scheduled"`. Last run, next run, and the
+  briefing show in the UI and in `GET /api/status`. A "Run night patrol"
+  button demos it live.
 - **Voice** — ask "Where did my money go?" and hear the briefing read aloud
   (Deepgram STT/TTS when live, browser speech labelled as demo otherwise).
 - **Receipts** — upload a receipt photo; OCR via the model connector when
@@ -41,7 +47,7 @@ CPU-only Sprite.
 ## Zero-key proof
 
 No API key ever enters the Sprite. PLUG discovers Sprites connectors
-(`sprite-env connectors find <name> --json`) and calls their gateways with
+(`sprite-env connectors find <name>`) and calls their gateways with
 **no Authorization header** — the gateway identifies the Sprite and attaches
 the stored key outside it. The UI shows every connector as LIVE or DEMO,
 honestly. With no connectors connected, PLUG still works fully on its
@@ -59,7 +65,7 @@ deterministic engine and labels every fallback.
 
 ```sh
 node server.js          # http://localhost:8080
-npm test                # smoke tests: engine, forecast, approval flow
+npm test                # smoke tests: engine, forecast, approval, agent chat, patrol schedule (58 checks)
 ```
 
 Click **Load demo month** for a realistic three-month household dataset, or
@@ -71,8 +77,14 @@ Push this folder to the Sprite, run `./setup.sh` (verifies Node, nothing to
 install), and start `node server.js` as a service on port 8080. Connect the
 Box, Pinecone, and Deepgram connectors in the Fly.io dashboard and grant
 them to the Sprite; PLUG detects them on boot and the status pills flip from
-DEMO to LIVE. Schedule `POST /api/patrol` nightly with a Sprite automation
-for the morning briefing.
+DEMO to LIVE. Create the nightly Sprite automation:
+`sprite-env automation create plug-night-patrol --cron '0 23 * * *' --exec -- /bin/sh -lc 'curl -fsS -X POST -H "Content-Type: application/json" -d "{\"source\":\"scheduled\"}" http://127.0.0.1:8080/api/patrol'`
+
+## Demo video
+
+`demo-output/plug-demo-video.mp4` — 60–90 second walkthrough: load demo
+month, leaks with evidence, agent chat preparing an approval, scheduled
+patrol status, and the live Box/Pinecone/Deepgram connectors.
 
 ## Honest limits
 

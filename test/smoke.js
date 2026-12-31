@@ -7,7 +7,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const { analyze, forecast, demoTransactions, parseIngest } = require(path.join(ROOT, 'server.js'));
+const { analyze, forecast, demoTransactions, parseIngest, nextPatrolAt, PATROL_CRON } = require(path.join(ROOT, 'server.js'));
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -242,6 +242,58 @@ async function httpTests() {
       assert.strictEqual(font.status, 200);
       assert(/immutable/.test(font.headers.get('cache-control') || ''));
     });
+    // --- Agent chat + scheduled patrol upgrade ---
+    await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
+    const agent = (text) => fetch(base + '/api/agent', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }) }).then((r) => r.json());
+    const biggest = await agent('What is my biggest leak?');
+    check('agent chat names biggest leak with real amount', () => {
+      assert(/Daily Grind Coffee/.test(biggest.answer), biggest.answer);
+      assert(/\$65\.00/.test(biggest.answer));
+      assert.strictEqual(biggest.mode, 'deterministic');
+      assert(/no LLM/.test(biggest.label));
+    });
+    const total = await agent('How much am I leaking?');
+    check('agent chat total matches engine (304.97)', () =>
+      assert(/\$304\.97 a month/.test(total.answer), total.answer));
+    const next = await agent('What should I plug next?');
+    check('agent chat prepares approval without executing', () => {
+      assert(next.proposal && next.proposal.leakId, JSON.stringify(next));
+      assert.strictEqual(next.proposal.monthly, 65);
+      assert(/not done anything yet/.test(next.answer));
+    });
+    const payday = await agent('Will I make it to payday?');
+    check('agent chat forecast answers with payday numbers', () =>
+      assert(/Payday is/.test(payday.answer) && /Projected at payday/.test(payday.answer)));
+    const conn = await agent('Which connectors are live?');
+    check('agent chat connector status honest', () =>
+      assert(/No connector is live|Live connectors/.test(conn.answer)));
+    const sched = await agent('When is the next patrol?');
+    check('agent chat patrol schedule answers', () =>
+      assert(/23:00 UTC/.test(sched.answer) && /Next patrol/.test(sched.answer)));
+    check('nextPatrolAt is next 23:00 UTC', () => {
+      assert.strictEqual(PATROL_CRON, '0 23 * * *');
+      assert.strictEqual(nextPatrolAt('2026-12-31T06:00:00Z'), '2026-12-31T23:00:00.000Z');
+      assert.strictEqual(nextPatrolAt('2026-12-31T23:30:00Z'), '2027-01-01T23:00:00.000Z');
+    });
+    const schedPatrol = await (await fetch(base + '/api/patrol', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'scheduled' }) })).json();
+    check('scheduled patrol records source + schedule info', () => {
+      assert.strictEqual(schedPatrol.patrol.source, 'scheduled');
+      assert.strictEqual(schedPatrol.patrolInfo.cron, '0 23 * * *');
+      assert(schedPatrol.patrolInfo.nextAt);
+      assert.strictEqual(schedPatrol.analysis.patrol.lastSource, 'scheduled');
+    });
+    const status2 = await (await fetch(base + '/api/status')).json();
+    check('status exposes patrol schedule + agent mode', () => {
+      assert.strictEqual(status2.patrol.cron, '0 23 * * *');
+      assert.strictEqual(status2.agent.mode, 'deterministic');
+    });
+    const home2 = await (await fetch(base + '/')).text();
+    check('homepage has agent chat panel', () =>
+      assert(/Talk to PLUG/.test(home2) && /chatLog/.test(home2) && /patrolStatus/.test(home2)));
     await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
     const emptyArchive = await fetch(base + '/api/archive', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
