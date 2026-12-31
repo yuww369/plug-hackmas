@@ -25,8 +25,7 @@
   <div class="hero-copy reveal">
     <p class="tag">Personal money-leak guardian</p>
     <h1>Your money<br>is leaking.<br>PLUG finds it,<br>proves it, and<br><em>plugs it.</em></h1>
-    <p class="strips"><span class="strip">Forgotten subscriptions. Quiet price rises.</span><br>
-      <span class="strip amber">Small charges that add up.</span></p>
+    <p class="lede">Forgotten subscriptions, quiet price rises, and small charges that add up.</p>
     <div class="cta">
       <button id="demoBtn" class="btn btn-main">Load demo month</button>
       <button id="patrolBtn" class="btn btn-alt">Run night patrol</button>
@@ -43,7 +42,7 @@
   <div class="dash reveal is-loading" id="dash" aria-label="Money leak dashboard" aria-busy="true">
     <p class="dash-chip" id="dashChip">Loading your leaks…</p>
     <p class="dash-num" id="leakNum">…</p>
-    <p class="dash-unit"><span class="strip lime">lost / month</span></p>
+    <p class="dash-unit">lost / month</p>
     <dl class="rows">
       <div><dt>lost / year</dt><dd id="yearNum">…</dd></div>
       <div><dt id="savedLabel">plugged / month</dt><dd id="savedNum">…</dd></div>
@@ -68,20 +67,17 @@
       <li class="reveal">
         <div class="step-visual" aria-hidden="true"><p class="step-num">01</p><span>23:00</span><i>//// nightly ////</i></div>
         <div><h3>PLUG checks nightly</h3>
-        <p class="strips"><span class="strip">Every night PLUG re-reads your transactions</span><br>
-          <span class="strip">and flags what changed.</span></p></div>
+        <p class="body-copy">Every night, PLUG re-reads your transactions and flags what changed.</p></div>
       </li>
       <li class="reveal">
         <div class="step-visual alt" aria-hidden="true"><p class="step-num">02</p><span>$65.00</span><i>proof, not vibes</i></div>
         <div><h3>You see the proof</h3>
-        <p class="strips"><span class="strip">Exact charges, monthly cost, ready message.</span><br>
-          <span class="strip amber">No vague warnings.</span></p></div>
+        <p class="body-copy">Exact charges, monthly cost, and a ready message. No vague warnings.</p></div>
       </li>
       <li class="reveal">
         <div class="step-visual" aria-hidden="true"><p class="step-num">03</p><span>yes / no</span><i>nothing moves alone</i></div>
         <div><h3>You decide</h3>
-        <p class="strips"><span class="strip">Approve counts it saved. Reject and PLUG</span><br>
-          <span class="strip">never mentions it again.</span></p></div>
+        <p class="body-copy">Approve and it counts as saved. Reject it and PLUG will not mention it again.</p></div>
       </li>
     </ol>
   </section>
@@ -89,14 +85,14 @@
   <section class="band" id="leaks-section" aria-labelledby="leaks-title">
     <p class="tag">Evidence first · approval always</p>
     <h2 id="leaks-title">Leaks found</h2>
-    <p class="strips" id="leakHint"><span class="strip">Biggest loss first.</span></p>
+    <p class="section-note" id="leakHint">Biggest loss first.</p>
     <div id="leaks" class="leaks"></div>
   </section>
 
   <section class="band" id="cashflow" aria-labelledby="cashflow-title">
     <p class="tag">Until payday</p>
-    <h2 id="cashflow-title">Will your money<br>last to payday?</h2>
-    <p class="strips" id="forecastHint"></p>
+    <h2 id="cashflow-title">Will your money last to payday?</h2>
+    <p class="section-note" id="forecastHint"></p>
     <div class="chart-wrap reveal">
       <p class="chart-legend"><span class="lg-asis">if nothing changes</span>
         <span class="lg-plugged">if you plug the leaks</span><span class="lg-payday">payday</span></p>
@@ -108,7 +104,7 @@
   <section class="band split" id="briefing-section" aria-labelledby="briefing-title">
     <div class="reveal">
       <p class="tag">Night patrol</p>
-      <h2 id="briefing-title">Wake up to a<br>briefing, not<br>a surprise</h2>
+      <h2 id="briefing-title">Wake up to a briefing, not a surprise</h2>
       <div class="cta">
         <button id="speakBtn" class="btn btn-main">Listen to briefing</button>
       </div>
@@ -116,7 +112,7 @@
     </div>
     <div class="flat reveal">
       <p class="flat-head"><span>morning briefing</span><span class="live-tag">patrol ready</span></p>
-      <p id="briefing" class="briefing"><span>Load data. Your briefing lands here.</span></p>
+      <p id="briefing" class="briefing">Load data. Your briefing lands here.</p>
       <p class="hint dark" id="patrolStatus" aria-live="polite"></p>
       <form id="askForm" class="ask">
         <label for="askInput">Ask PLUG</label>
@@ -133,7 +129,7 @@
   <section class="band split" id="agent-section" aria-labelledby="agent-title">
     <div class="reveal">
       <p class="tag">Talk to PLUG</p>
-      <h2 id="agent-title">An agent that<br>answers from<br>your data</h2>
+      <h2 id="agent-title">An agent that answers from your data</h2>
       <p class="plain-sub">Ask in plain words. PLUG answers from your data and prepares the approval — nothing moves until you say yes.</p>
       <p class="hint" id="agentLabel">No LLM guessing.</p>
     </div>
@@ -156,8 +152,8 @@
   <section class="band split" id="add" aria-labelledby="add-title">
     <div class="reveal">
       <p class="tag">Your money, your data</p>
-      <h2 id="add-title">Bring your own<br>transactions</h2>
-      <p class="strips"><span class="strip">No bank login. Paste it here.</span></p>
+      <h2 id="add-title">Bring your own transactions</h2>
+      <p class="plain-sub">No bank login. Paste your transactions here.</p>
     </div>
     <div class="flat reveal">
       <label for="ingest">Paste transactions <span>date, name, amount, category</span></label>
@@ -196,10 +192,9 @@
 
   <section class="band" id="proof" aria-labelledby="proof-title">
     <p class="tag">Connected services</p>
-    <h2 id="proof-title">Helpful services,<br>keys kept outside</h2>
-    <p class="strips"><span class="strip">Memory, voice, archive.</span>
-      <span class="strip amber">LIVE = working now.</span></p>
-    <p class="strips" id="zeroKey"><span class="strip">Checking connector status…</span></p>
+    <h2 id="proof-title">Helpful services, keys kept outside</h2>
+    <p class="section-note">Memory, voice, and archive. LIVE = working now.</p>
+    <p class="section-note" id="zeroKey">Checking connector status…</p>
     <ul id="connectors" class="connectors"></ul>
   </section>
 </main>

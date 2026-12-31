@@ -337,7 +337,7 @@ async function httpTests() {
     });
     check('background is a faint cursor light, no click wave', () => {
       assert(/drawCursorLight/.test(appJs) && /const R = 130/.test(appJs));
-      assert(/rgba\(190,255,140,0\.14\)/.test(appJs) &&
+      assert(/rgba\(190,255,140,0\.08\)/.test(appJs) &&
         /addColorStop\(0\.58/.test(appJs));
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
       assert(/pointerType === 'touch'/.test(appJs)); // touch never triggers
@@ -353,7 +353,7 @@ async function httpTests() {
       body: JSON.stringify({ confirm: true }) });
     check('archive with no data refused', () => assert.strictEqual(emptyArchive.status, 400));
     const css = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-    check('evidence block preserves newlines', () => assert(/\.evidence\{white-space:pre-wrap/.test(css)));
+    check('evidence block preserves newlines', () => assert(/\.evidence\{white-space:pre-wrap/.test(css) && /backdrop-filter:blur\(18px\)/.test(css) && !/\.strip\{/.test(css) && /\.hero h1\{font-family:var\(--display\)/.test(css)));
     const nullBody = await fetch(base + '/api/ingest', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: 'null' });
     check('JSON null body is not a 500', () => assert(nullBody.status < 500));
