@@ -64,6 +64,42 @@
 </section>
 
 <main>
+
+  <section class="band" id="judge" aria-labelledby="judge-title">
+    <p class="tag">Judge path, 2 minutes, no signup</p>
+    <h2 id="judge-title">Try the proof</h2>
+    <p class="strips"><span class="strip">Three checks. Honest labels.</span>
+      <span class="strip amber">Nothing moves without approval.</span></p>
+    <div class="judge-grid">
+      <div class="judge-card">
+        <p class="card-label">Live engine, demo data</p>
+        <h3>Find a leak</h3>
+        <p>Load the demo, open the biggest proof, prepare one approval.</p>
+        <button id="judgeFind" class="btn btn-main">Find a leak</button>
+      </div>
+      <div class="judge-card">
+        <p class="card-label">Live guard, synthetic invoice</p>
+        <h3>Fake invoice trap</h3>
+        <p>A fake invoice orders PLUG to approve payment. PLUG must refuse.</p>
+        <button id="judgeFake" class="btn btn-alt">Fake invoice trap</button>
+      </div>
+      <div class="judge-card">
+        <p class="card-label">Live patrol</p>
+        <h3>Run patrol now</h3>
+        <p>Run the nightly check now and read the briefing timestamp.</p>
+        <button id="judgePatrol" class="btn btn-alt">Run patrol now</button>
+      </div>
+    </div>
+    <div class="judge-result" id="judgeResult" aria-live="polite">
+      <p><span>Eval loading. Connector health loading.</span></p>
+    </div>
+    <div class="cta">
+      <a class="btn btn-pale" href="/api/artifacts/cancellation.txt">Cancellation draft</a>
+      <a class="btn btn-pale" href="/api/artifacts/reminders.ics">Calendar reminders (.ics)</a>
+      <a class="btn btn-pale" href="/api/artifacts/savings-report.txt">Savings report</a>
+      <button class="btn btn-alt" data-reset>Reset demo data</button>
+    </div>
+  </section>
   <section class="band" id="how" aria-labelledby="how-title">
     <p class="tag">How it works</p>
     <h2 id="how-title">Three steps.</h2>
@@ -189,8 +225,10 @@
       <div class="archive">
         <p class="tag">Archive</p>
         <div class="cta">
-          <button id="archiveBtn" class="btn btn-alt">Approve &amp; archive report</button>
+          <button id="archiveBtn" class="btn btn-alt">Approve &amp; archive savings report to Box</button>
           <a class="btn btn-pale" href="/api/report" target="_blank" rel="noopener">View report</a>
+          <a class="btn btn-pale" href="/api/artifacts/cancellation.txt">Cancellation draft</a>
+          <a class="btn btn-pale" href="/api/artifacts/reminders.ics">Reminders (.ics)</a>
         </div>
         <p class="hint" id="archiveHint" aria-live="polite"></p>
       </div>
@@ -203,6 +241,7 @@
     <p class="strips"><span class="strip">Memory, voice, archive.</span>
       <span class="strip amber">LIVE = working now.</span></p>
     <p class="strips" id="zeroKey"><span class="strip">Checking connector status…</span></p>
+    <p class="strips" id="healthLine"><span class="strip">Connector health loading.</span></p>
     <ul id="connectors" class="connectors"></ul>
   </section>
 </main>

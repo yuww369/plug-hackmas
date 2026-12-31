@@ -466,3 +466,15 @@ input::placeholder,textarea::placeholder{color:#5a6b5e}
   .dash,.leak,.empty-card,.chart-wrap,.flat,.step-visual,.connectors li{transform:none!important}
   .dash::before,.leak::before,.empty-card::before,.chart-wrap::before,.flat::before,.step-visual::before,.connectors li::before{transform:none!important}
 }
+
+/* judge path: flat cream blocks on the glyph wall */
+.judge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:clamp(28px,3.5vw,44px)}
+.judge-card{background:var(--cream);color:var(--ink);padding:clamp(20px,2.6vw,30px)}
+.judge-card h3{font-size:clamp(2rem,3vw,2.8rem);line-height:.95;margin:.2em 0 .4em}
+.judge-card p{line-height:1.65;margin-bottom:1.2rem}
+.judge-result{margin-top:5px;background:var(--seal);border:1px solid rgba(243,236,217,.42);color:var(--cream);padding:18px 20px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.judge-result b{color:var(--lime)}
+.proof-box{margin-top:14px;background:var(--seal);border:1px solid rgba(243,236,217,.42);color:var(--cream);padding:14px 16px;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.proof-box b{color:var(--lime)}
+.proof-box blockquote{margin:8px 0;padding:8px 12px;border-left:4px solid var(--amber);background:rgba(7,26,18,.45);color:var(--code);white-space:pre-wrap}
+@media(max-width:820px){.judge-grid{grid-template-columns:1fr}.judge-card .btn{width:100%}}

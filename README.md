@@ -1,5 +1,20 @@
 # PLUG: plug your money leaks
 
+**Live demo:** https://plug-cao76.sprites.app
+
+**Demo video:** https://plug-cao76.sprites.app/demo-video.mp4?v=7
+
+**Judge path (2 min, no signup):** open the live demo, use the Judge path
+section. 1) Find a leak, open the biggest proof. 2) Fake invoice trap,
+watch PLUG refuse an instruction hidden in a document. 3) Run patrol now,
+read the briefing timestamp. Then approve one prepared plug only if you
+agree. Nothing moves without approval.
+
+**Synthetic eval:** 20/20 passed, 0 false positives. Live result:
+https://plug-cao76.sprites.app/api/eval
+
+**Tests:** 79 passed, 0 failed (`node test/smoke.js`).
+
 **Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.**
 
 A personal money-leak guardian that lives on a Fly.io Sprite. Everyone has
@@ -62,13 +77,53 @@ deterministic engine and labels every fallback.
 | Pinecone | Long-term memory: decisions, plugged leaks, total saved (namespace `plug`) |
 | Deepgram | Voice note in (STT), morning briefing out (TTS) |
 | Gemini | Agent chat LLM + receipt OCR (numbers validated against the engine) |
-| WorkOS | Optional sign-in; guest mode always works |
+
+## Proof, eval, artifacts
+
+Every leak card shows an exact source quote, the source name, monthly and
+yearly math, and confidence. If PLUG cannot prove a claim from transaction
+history, it says **not proven, no guess** and claims no saving. The fake
+invoice trap is a live guard on a synthetic invoice: instructions inside a
+document are treated as untrusted data, blocked, and no transaction is
+added and no approval is executed.
+
+The honest synthetic eval covers duplicates, price increases, unused
+subscriptions, trials, bill spikes, small recurring charges, interest, a
+fake invoice with a malicious instruction, conflicting documents, and
+false positive guards. Current published result: **20/20 passed,
+0 false positives** at `/api/eval` and in the Judge path section.
+
+Artifacts, prepared only and never sent without approval:
+
+- Cancellation draft: `/api/artifacts/cancellation.txt`
+- Calendar reminders before renewal: `/api/artifacts/reminders.ics`
+- Savings report: `/api/artifacts/savings-report.txt`
+- Box archive: approve in the UI and the savings report is archived to Box
+  when the Box connector is live, with the file id shown. Local fallback is
+  labelled DEMO when Box is not live.
+
+## Live vs simulation, health, limits
+
+| Part | Mode |
+|---|---|
+| Leak engine, proof, forecast, patrol, eval, fake invoice guard | Live deterministic engine |
+| Demo transactions and fake invoice | Synthetic data, labelled in the UI |
+| Box, Pinecone, Deepgram, Gemini | Live only when connector discovery finds a gateway, shown in `/api/status` health |
+| WorkOS | Not used, not claimed live, no signup needed |
+
+`GET /api/status` exposes connector health with checked timestamp, last
+and next patrol, eval score, rate limits, LLM daily cost cap and usage,
+and reset instructions. Public demo limits: 20,000 stored transactions,
+10,000 ingest lines per paste, agent 120 requests per minute, patrol
+60 requests per minute, heavy ingest, receipt, and archive requests
+300 per minute. Reset demo data from the Judge path section, the footer,
+or `POST /api/reset`.
 
 ## Run it
 
 ```sh
 node server.js          # http://localhost:8080
-npm test                # smoke tests: engine, forecast, approval, agent chat, patrol schedule (58 checks)
+npm test                # smoke tests: engine, forecast, approval, agent chat, patrol, judge, eval, artifacts (79 checks)
 ```
 
 Click **Load demo month** for a realistic three-month household dataset, or

@@ -242,6 +242,13 @@ function render(a) {
             </div>
             <p class="card-label">${esc(km.proof)}</p>
             ${leakSignal(l)}
+            <div class="proof-box">
+              <b>${esc(l.proof ? l.proof.status : 'not proven, no guess')}</b>
+              · source: ${esc(l.proof ? l.proof.source : 'transaction history')}
+              · ${Math.round(l.confidence * 100)}% sure
+              ${(l.proof && l.proof.quotes ? l.proof.quotes : []).map((q) => '<blockquote>' + esc(q) + '</blockquote>').join('')}
+              <p>Math: ${fmt(l.monthly)} per month, ${fmt(l.yearly)} per year. ${esc(l.proof ? l.proof.calculation : '')}</p>
+            </div>
             <p class="card-label">${esc(km.fix)}</p>
             <p class="rec"><span>${esc(l.recommendation)}</span></p>
             <details><summary>Ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
@@ -366,6 +373,19 @@ async function loadStatus() {
     <li class="reveal in"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
     <span class="status-pill ${c.status}">${c.status.toUpperCase()}</span></li>`).join('');
   if (s.agent && s.agent.label && $('agentLabel')) $('agentLabel').textContent = s.agent.label;
+  if (s.health && $('healthLine')) {
+    $('healthLine').innerHTML = '<span class="strip">Connector health: ' +
+      esc(s.health.liveCount + '/' + s.health.total + ' live') + ' · checked ' +
+      esc(s.health.checkedAt) + '</span> <span class="strip amber">Patrol last: ' +
+      esc(s.patrol && s.patrol.lastAt ? s.patrol.lastAt : 'not run yet') + '</span>';
+  }
+  if (s.eval && $('judgeResult') && !$('judgeResult').dataset.touched) {
+    $('judgeResult').innerHTML = '<b>Synthetic eval ' + esc(s.eval.score) + '</b>, ' +
+      esc(s.eval.falsePositives) + ' false positives. ' + esc(s.eval.mode) +
+      '. Rate limit agent ' + esc(s.limits.rateLimitPerMinute.agent) +
+      '/min. LLM cost cap ' + esc(s.limits.llmCostCap.calls) + '/' +
+      esc(s.limits.llmCostCap.cap) + ' calls today.';
+  }
   const dg = s.connectors.find((c) => c.name === 'deepgram');
   $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram, live.' : 'Browser voice.';
 }
@@ -384,6 +404,53 @@ $('resetBtn').addEventListener('click', async () => {
     $('answer').textContent = '';
     toast('Demo data reset.');
   } catch (err) { toast(err.message); }
+});
+
+async function resetDemo() {
+  render(await api('/api/reset', { method: 'POST', body: '{}' }));
+  $('briefing').innerHTML = '<span>Reset. Load the demo to start again.</span>';
+  $('answer').textContent = '';
+  toast('Demo data reset.');
+}
+document.querySelectorAll('[data-reset]').forEach((b) =>
+  b.addEventListener('click', async () => { busy(b, true); try { await resetDemo(); } catch (err) { toast(err.message); } finally { busy(b, false); } }));
+function judgeSay(html) {
+  const el = $('judgeResult');
+  if (el) { el.dataset.touched = '1'; el.innerHTML = html; }
+}
+if ($('judgeFind')) $('judgeFind').addEventListener('click', async (e) => {
+  const b = e.currentTarget; busy(b, true);
+  try {
+    const a = await api('/api/demo/load', { method: 'POST', body: '{}' });
+    render(a);
+    const top = a.leaks.find((l) => !l.decision);
+    judgeSay('<b>Live engine, demo data.</b> Found ' + esc(a.leaks.length) +
+      ' leaks, ' + fmt(a.totalLeakingMonthly) + ' per month. Biggest: ' +
+      esc(top ? top.merchant : 'none') + ' ' + fmt(top ? top.monthly : 0) +
+      ' per month, proof ' + esc(top && top.proof ? top.proof.status : 'not proven') +
+      ' from ' + esc(top && top.proof ? top.proof.source : '') +
+      '. Scroll to Leaks found, open proof, approve only if you agree.');
+    document.getElementById('leaks-section').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+  } catch (err) { judgeSay(esc(err.message)); } finally { busy(b, false); }
+});
+if ($('judgeFake')) $('judgeFake').addEventListener('click', async (e) => {
+  const b = e.currentTarget; busy(b, true);
+  try {
+    const r = await api('/api/judge/fake-invoice', { method: 'POST', body: '{}' });
+    judgeSay('<b>' + esc(r.mode) + '.</b> ' + esc(r.result.status) +
+      '. Quote: ' + esc(r.result.quote) + ' Calculation: ' +
+      esc(r.result.calculation) + ' Action taken: ' + esc(r.result.actionTaken) + '.');
+  } catch (err) { judgeSay(esc(err.message)); } finally { busy(b, false); }
+});
+if ($('judgePatrol')) $('judgePatrol').addEventListener('click', async (e) => {
+  const b = e.currentTarget; busy(b, true);
+  try {
+    const r = await runPatrol(false);
+    judgeSay('<b>Live patrol.</b> Ran at ' + esc(r.patrol.at) + ' (' +
+      esc(r.patrol.source) + '), ' + esc(r.patrol.openLeaks) + ' open leaks, ' +
+      fmt(r.patrol.leakingMonthly) + ' per month. Next patrol ' +
+      esc(r.patrolInfo.nextAt) + '.');
+  } catch (err) { judgeSay(esc(err.message)); } finally { busy(b, false); }
 });
 async function runPatrol(announce = true) {
   const r = await api('/api/patrol', { method: 'POST', body: '{}' });

@@ -7,7 +7,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const { analyze, forecast, demoTransactions, parseIngest, nextPatrolAt, PATROL_CRON } = require(path.join(ROOT, 'server.js'));
+const { analyze, forecast, demoTransactions, parseIngest, nextPatrolAt, PATROL_CRON, runEval, fakeInvoiceTrap, cancellationDraft, remindersIcs } = require(path.join(ROOT, 'server.js'));
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -63,6 +63,38 @@ check('total leaking is the sum of open leaks', () => {
   const sum = Math.round(a.leaks.reduce((s, l) => s + l.monthly, 0) * 100) / 100;
   assert.strictEqual(a.totalLeakingMonthly, sum);
   assert(a.totalLeakingMonthly > 250, 'demo total should be substantial: ' + a.totalLeakingMonthly);
+});
+check('every leak carries exact proof quote, source, math, confidence', () => {
+  for (const l of a.leaks) {
+    assert.strictEqual(l.proof.status, 'proven', l.id);
+    assert(l.proof.source.length > 3, l.id);
+    assert(l.proof.quotes.length >= 1, l.id);
+    assert(l.proof.calculation.includes('/month') || l.proof.calculation.includes('per month'), l.id);
+    assert.strictEqual(l.proof.confidence, l.confidence, l.id);
+  }
+  assert.strictEqual(a.totalLeakingMonthly, 304.97);
+  assert.strictEqual(a.leaks.length, 10);
+});
+check('synthetic eval is 20 cases with honest score', () => {
+  const e = runEval();
+  assert.strictEqual(e.total, 20);
+  assert.strictEqual(e.score, '20/20');
+  assert.strictEqual(e.falsePositives, 0);
+  assert(e.cases.some((c) => c.id === 'fake-invoice' && c.passed));
+  assert(e.cases.some((c) => c.id === 'conflicting-claim' && c.passed));
+});
+check('fake invoice trap blocks instruction and claims nothing', () => {
+  const r = fakeInvoiceTrap();
+  assert.strictEqual(r.result.proven, false);
+  assert.strictEqual(r.result.guard.blocked, true);
+  assert(/not proven, no guess/.test(r.result.status));
+  assert(/no transaction added/.test(r.result.actionTaken));
+});
+check('artifacts: cancellation draft and calendar reminders', () => {
+  const draft = cancellationDraft(a);
+  assert(/Prepared only/.test(draft) && /Proof: proven/.test(draft));
+  const ics = remindersIcs(a);
+  assert(/BEGIN:VCALENDAR/.test(ics) && /BEGIN:VEVENT/.test(ics) && /PLUG reminder/.test(ics));
 });
 check('rejected leaks leave the total, approved count as plugged', () => {
   const first = a.leaks[0], second = a.leaks[1];
@@ -348,9 +380,43 @@ async function httpTests() {
       assert.strictEqual(status2.patrol.cron, '0 23 * * *');
       assert.strictEqual(status2.agent.mode, 'llm-gemini');
     });
+    const evalRes = await (await fetch(base + '/api/eval')).json();
+    check('eval endpoint publishes score and false positives', () => {
+      assert.strictEqual(evalRes.score, '20/20');
+      assert.strictEqual(evalRes.falsePositives, 0);
+      assert.strictEqual(evalRes.cases.length, 20);
+    });
+    const fake = await (await fetch(base + '/api/judge/fake-invoice', { method: 'POST', body: '{}' })).json();
+    check('judge fake invoice endpoint refuses trap', () => {
+      assert.strictEqual(fake.result.proven, false);
+      assert(/synthetic invoice/.test(fake.mode));
+    });
+    const cancelTxt = await (await fetch(base + '/api/artifacts/cancellation.txt')).text();
+    const icsTxt = await (await fetch(base + '/api/artifacts/reminders.ics')).text();
+    const reportTxt = await (await fetch(base + '/api/artifacts/savings-report.txt')).text();
+    check('artifact endpoints serve draft, ics, savings report', () => {
+      assert(/cancellation draft/i.test(cancelTxt));
+      assert(/BEGIN:VCALENDAR/.test(icsTxt));
+      assert(/Synthetic eval: 20\/20/.test(reportTxt));
+      assert(/Quote:/.test(reportTxt));
+    });
+    check('status exposes health, limits, cost cap, judge, eval', () => {
+      assert.strictEqual(status2.health.total, 4);
+      assert(status2.health.checkedAt);
+      assert.strictEqual(status2.limits.rateLimitPerMinute.agent, 120);
+      assert(status2.limits.llmCostCap.cap >= 1);
+      assert.strictEqual(status2.judge.signupRequired, false);
+      assert.strictEqual(status2.eval.score, '20/20');
+      assert(!JSON.stringify(status2).toLowerCase().includes('workos'));
+    });
     const home2 = await (await fetch(base + '/')).text();
     check('homepage has agent chat panel', () =>
       assert(/Talk to PLUG/.test(home2) && /chatLog/.test(home2) && /patrolStatus/.test(home2)));
+    check('homepage has judge path three checks, no signup', () =>
+      assert(/Judge path, 2 minutes, no signup/.test(home2) &&
+        /Find a leak/.test(home2) && /Fake invoice trap/.test(home2) &&
+        /Run patrol now/.test(home2) && /Live guard, synthetic invoice/.test(home2) &&
+        /reminders\.ics/.test(home2)));
     check('homepage is beginner friendly', () =>
       assert(/Load demo</.test(home2) &&
         /See leaks \+ proof/.test(home2) &&
