@@ -272,6 +272,28 @@ async function httpTests() {
     const sched = await agent('When is the next patrol?');
     check('agent chat patrol schedule answers', () =>
       assert(/23:00 UTC/.test(sched.answer) && /Next patrol/.test(sched.answer)));
+    const agentH = (text, history) => fetch(base + '/api/agent', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, history }) }).then((r) => r.json());
+    const follow = await agentH('plug it', [
+      { role: 'user', text: 'What is my biggest leak?' },
+      { role: 'agent', text: biggest.answer }]);
+    check('agent follow-up "plug it" uses session context', () => {
+      assert(follow.proposal && follow.proposal.monthly === 65, JSON.stringify(follow));
+      assert(/Daily Grind Coffee/.test(follow.answer));
+    });
+    const second = await agent('What about the second one?');
+    check('agent ordinal second leak is City Electric', () =>
+      assert(/City Electric/.test(second.answer) && /\$56\.30/.test(second.answer), second.answer));
+    const coffee = await agent('tell me about the coffee');
+    check('agent merchant partial name answers specifically', () =>
+      assert(/Daily Grind Coffee/.test(coffee.answer) && /\$65\.00/.test(coffee.answer), coffee.answer));
+    const top3 = await agent('How much if I plug the top 3?');
+    check('agent top-3 savings math from real leaks', () =>
+      assert(/\$170\.30 a month/.test(top3.answer), top3.answer));
+    const eating = await agent('what is eating my money?');
+    check('agent beginner phrasing understands biggest leak', () =>
+      assert(/Daily Grind Coffee/.test(eating.answer), eating.answer));
     check('nextPatrolAt is next 23:00 UTC', () => {
       assert.strictEqual(PATROL_CRON, '0 23 * * *');
       assert.strictEqual(nextPatrolAt('2026-12-31T06:00:00Z'), '2026-12-31T23:00:00.000Z');

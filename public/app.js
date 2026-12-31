@@ -129,7 +129,7 @@ function render(a) {
   current = a;
   const dash = $('dash');
   if (dash) { dash.classList.remove('is-loading'); dash.setAttribute('aria-busy', 'false'); }
-  if (a.briefing && a.transactionCount) { briefing = a.briefing; $('briefing').textContent = briefing; }
+  if (a.briefing && a.transactionCount) { briefing = a.briefing; $('briefing').innerHTML = '<span>' + esc(briefing) + '</span>'; }
   if (a.transactionCount && firstRender) {
     // First paint: show the real numbers immediately, no $0 count-up flash.
     [['leakNum', a.totalLeakingMonthly], ['yearNum', a.totalLeakingYearly],
@@ -158,7 +158,7 @@ function render(a) {
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p><span>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</span></p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
@@ -176,7 +176,7 @@ function render(a) {
             <p class="card-label">Proof</p>
             <div class="evidence">${esc(l.evidence)}</div>
             <p class="card-label">Fix</p>
-            <p class="rec">${esc(l.recommendation)}</p>
+            <p class="rec"><span>${esc(l.recommendation)}</span></p>
             <details><summary>Ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
           </div>
           <div class="leak-side">
@@ -214,7 +214,7 @@ function render(a) {
       (a.patrol.lastAt ? ' · last ' + new Date(a.patrol.lastAt).toUTCString() : '');
   }
   const f = a.forecast;
-  $('forecastHint').innerHTML = a.transactionCount ? `<span class="bar">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
+  $('forecastHint').innerHTML = a.transactionCount ? `<span class="strip amber">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
   const lowSame = Math.abs(f.lowPoint.balance - f.projectedAtPayday) < 0.005;
   $('forecastFacts').innerHTML = a.transactionCount ? `
     <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>at payday, as-is</span></div>
@@ -285,7 +285,7 @@ function drawChart(series) {
 
 async function loadStatus() {
   const s = await api('/api/status');
-  $('zeroKey').innerHTML = '<span class="bar">' + esc(s.zeroKey) + '</span>';
+  $('zeroKey').innerHTML = '<span class="strip">' + esc(s.zeroKey) + '</span>';
   $('connectors').innerHTML = s.connectors.map((c) => `
     <li class="reveal in"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
     <span class="status-pill ${c.status}">${c.status.toUpperCase()}</span></li>`).join('');
@@ -303,7 +303,7 @@ $('receiptFile').addEventListener('change', (e) => {
 $('resetBtn').addEventListener('click', async () => {
   try {
     render(await api('/api/reset', { method: 'POST', body: '{}' }));
-    $('briefing').textContent = 'Reset. Load the demo to start again.';
+    $('briefing').innerHTML = '<span>Reset. Load the demo to start again.</span>';
     $('answer').textContent = '';
     toast('Demo data reset.');
   } catch (err) { toast(err.message); }
@@ -311,7 +311,7 @@ $('resetBtn').addEventListener('click', async () => {
 async function runPatrol(announce = true) {
   const r = await api('/api/patrol', { method: 'POST', body: '{}' });
   briefing = r.patrol.briefing;
-  $('briefing').textContent = briefing;
+  $('briefing').innerHTML = '<span>' + esc(briefing) + '</span>';
   render(r.analysis);
   if (announce) $('briefing').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
   return r;
@@ -341,7 +341,8 @@ $('askForm').addEventListener('submit', async (e) => {
   const q = $('askInput').value.trim();
   if (!q) { $('answer').textContent = 'Try: “Where did my money go?”'; return; }
   try {
-    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
+    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q, history: chatHistory.slice(-12) }) });
+    chatHistory.push({ role: 'user', text: q }, { role: 'agent', text: r.answer });
     $('answer').textContent = r.answer;
   } catch (err) { $('answer').textContent = err.message; }
 });
@@ -598,6 +599,7 @@ function chatChips(list) {
     wrap.appendChild(b);
   });
 }
+const chatHistory = [];
 async function sendChat(text) {
   const q = String(text || '').trim();
   if (!q) return;
@@ -605,7 +607,8 @@ async function sendChat(text) {
   chatAdd(q, 'user');
   const thinking = chatAdd('Checking your leaks…', 'agent');
   try {
-    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
+    const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q, history: chatHistory.slice(-12) }) });
+    chatHistory.push({ role: 'user', text: q }, { role: 'agent', text: r.answer });
     if (thinking) { thinking.textContent = r.answer; const log=$('chatLog'); requestAnimationFrame(()=>{ log.scrollTop = log.scrollHeight; }); }
     if (r.label && $('agentLabel')) $('agentLabel').textContent = r.label;
     chatChips(r.suggestions);

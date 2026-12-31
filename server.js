@@ -529,92 +529,158 @@ async function runPatrol(source) {
 /* Agent chat: answers only from the live analysis. No LLM connector is
  * connected, so PLUG says so plainly instead of pretending. Every number
  * below is read from the leak engine / forecast, never invented. */
-function agentChat(text) {
+function agentChat(text, history) {
   const a = fullAnalysis();
   const q = String(text || '').slice(0, 2000).toLowerCase().trim();
   const open = a.leaks.filter((l) => !l.decision);
-  const suggestions = ['What is my biggest leak?', 'What should I plug next?',
-    'How much am I leaking?', 'Will I make it to payday?',
-    'When is the next patrol?', 'Which connectors are live?'];
-  const reply = (answer, proposal) => ({
+  const decided = a.leaks.filter((l) => l.decision);
+  // Session context from the client: last merchant/topic discussed, so
+  // follow-ups like "plug it", "why?" or "and the second one?" land.
+  const hist = (Array.isArray(history) ? history : []).slice(-12)
+    .map((h) => String((h && h.text) || '').slice(0, 500).toLowerCase());
+  const histText = hist.join(' \n ');
+  const findMerchant = (s) => a.leaks.find((l) => {
+    const name = l.merchant.toLowerCase();
+    const words = name.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+    return s.includes(name) || words.some((w) => new RegExp('\\b' + w + '\\b').test(s));
+  }) || null;
+  const merchantHit = findMerchant(q);
+  let lastMerchant = null;
+  for (let i = hist.length - 1; i >= 0 && !lastMerchant; i--) lastMerchant = findMerchant(hist[i]);
+  const contextLeak = merchantHit || (lastMerchant && !lastMerchant.decision ? lastMerchant : null) || a.biggest;
+  const ordinal = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, fourth: 3, '4th': 3, fifth: 4, '5th': 4 };
+  const ordWord = Object.keys(ordinal).find((w) => new RegExp('\\b' + w + '\\b').test(q));
+  const ordLeak = ordWord !== undefined ? open[ordinal[ordWord]] : null;
+  const suggestionsFor = (topic) => ({
+    leak: ['Plug it', 'What about the second one?', 'How much if I plug the top 3?'],
+    payday: ['What should I plug next?', 'Where did my money go?', 'How much am I leaking?'],
+    total: ['What is my biggest leak?', 'Plug the biggest one', 'Will I make it to payday?'],
+  }[topic] || ['What is my biggest leak?', 'What should I plug next?', 'How much am I leaking?',
+    'Will I make it to payday?', 'When is the next patrol?', 'Which connectors are live?']);
+  const reply = (answer, proposal, topic) => ({
     answer, mode: 'deterministic',
     label: 'Deterministic agent — answers from your live leak analysis, no LLM guessing.',
-    suggestions, proposal: proposal || null,
+    suggestions: suggestionsFor(topic), proposal: proposal || null,
   });
-  if (!q || /^(hi|hello|hey|yo)\b/.test(q)) {
+  const propose = (target, lead) => reply(
+    `${lead || 'Next plug'}: ${target.title}. That is ${usd(target.monthly)} a month, ${usd(target.yearly)} a year, ${Math.round(target.confidence * 100)}% sure. ` +
+    `Prepared action: ${target.action.label}. I have not done anything yet — approve below and I count it as plugged, reject and I never nag about it again.`,
+    { leakId: target.id, merchant: target.merchant, monthly: target.monthly,
+      yearly: target.yearly, actionLabel: target.action.label, draft: target.action.draft }, 'leak');
+  const describe = (l, lead) => reply(
+    `${lead ? lead + ' ' : ''}${l.merchant}: ${usd(l.monthly)} a month, ${usd(l.yearly)} a year, ${Math.round(l.confidence * 100)}% sure. ` +
+    `${l.title}. Proof: ${l.evidence.split('\n')[0].replace(/\.+$/, '')}. Fix: ${l.recommendation} ` +
+    `Say "plug it" and I prepare the approval.`, null, 'leak');
+
+  if (!q || /^(hi|hello|hey|yo|morning|good morning)\b/.test(q)) {
     return reply(a.transactionCount
-      ? `Hey. I am PLUG, your money-leak guardian. Right now you are leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, and you have plugged ${usd(a.savedMonthly)} a month so far. Ask me for your biggest leak, or say "plug next" and I will prepare the next approval.`
-      : 'Hey. I am PLUG, your money-leak guardian. Load the demo month or paste your transactions, then ask me where your money leaks.');
+      ? `Hey. ${open.length} leaks are open and they cost you ${usd(a.totalLeakingMonthly)} a month` +
+        (a.biggest ? ` — ${a.biggest.merchant} is the worst at ${usd(a.biggest.monthly)}/mo.` : '.') +
+        ` Want the biggest one, or shall I queue the first plug?`
+      : 'Hey. Load the demo month or paste your transactions, then ask me where the money goes.');
   }
-  if (/help|what can you do|commands/.test(q)) {
-    return reply('I can tell you your biggest leak, total leaking per month and year, what to plug next, your payday forecast, where your money went, connector status, and patrol schedule. Say "plug next" and I prepare an approval — nothing moves until you approve it.');
+  if (/^(thanks|thank you|nice|great|cool|ok thanks)\b/.test(q)) {
+    return reply(open.length
+      ? `Any time. ${usd(a.totalLeakingMonthly)} a month is still leaking — say "plug next" whenever you want the first one queued.`
+      : 'Any time. Nothing is leaking right now; I keep patrolling nightly.');
   }
-  if (/connector|live|box|pinecone|deepgram|api key/.test(q)) {
+  if (/help|what can you do|commands|how do i use/.test(q)) {
+    return reply('Ask me plain things: "where is my money going", "what is eating my money", "plug the coffee one", "what about the second one", "am I ok until payday", "how much if I plug the top 3". I answer from your numbers and prepare approvals — nothing moves until you approve.');
+  }
+  if (/connector|live|box|pinecone|deepgram|api key|keys? (kept|outside|safe)/.test(q)) {
     const live = connectorStatus();
     return reply(live.length
-      ? `Live connectors: ${live.map((c) => c.name + ' (' + c.role + ')').join('; ')}. No API key lives in this Sprite — the gateway attaches keys outside it.`
+      ? `Working now: ${live.map((c) => c.name + ' (' + c.role + ')').join('; ')}. No API key lives in this Sprite — the gateway attaches keys outside it.`
       : 'No connector is live in this run, so memory, voice, and archive use labelled local fallbacks. The leak engine still works fully.');
   }
-  if (/patrol|schedule|when.*(run|check)|night/.test(q)) {
+  if (/patrol|schedule|when.*(run|check)|night|while i sleep/.test(q)) {
     const info = patrolInfo();
-    return reply(`I patrol on a schedule: ${info.schedule}. Next patrol ${info.nextAt}. ` +
+    return reply(`I check every night: ${info.schedule}. Next patrol ${info.nextAt}. ` +
       (info.lastAt ? `Last patrol ${info.lastAt} (${info.lastSource}) found ${info.openLeaks} open leaks leaking ${usd(info.leakingMonthly)} a month. ` : 'No patrol has run yet in this data. ') +
-      'You can also press "Run night patrol" any time.');
+      'Press "Run night patrol" any time for one now.');
   }
   if (!a.transactionCount) {
-    return reply('I have no transactions to read yet. Load the demo month or paste your own, and I will answer with your real numbers.');
+    return reply('I have no transactions to read yet. Hit "Load demo month" up top, or paste your own under "Bring your own transactions" — then I answer with real numbers.');
   }
-  // Prepare an approval from chat: propose, never execute.
-  const wantsPlug = /(plug|approve|cancel|fix|stop).*(next|it|that|biggest|worst|first)|what should i (do|plug)|next (action|step|move)/.test(q);
-  const merchantHit = open.find((l) => q.includes(l.merchant.toLowerCase().split(/[ —-]/)[0]) && l.merchant.length > 3);
-  if (wantsPlug || (/^(approve|plug|cancel|reject)/.test(q) && (merchantHit || /next|biggest|it/.test(q)))) {
-    const target = merchantHit || a.biggest;
-    if (!target) return reply('No open leaks left to plug. Everything found is decided. I will keep patrolling.');
-    return reply(
-      `Next plug: ${target.title}. That is ${usd(target.monthly)} a month, ${usd(target.yearly)} a year, ${Math.round(target.confidence * 100)}% confidence. ` +
-      `Prepared action: ${target.action.label}. I have not done anything yet — approve below and I count it as plugged, reject and I never nag about it again.`,
-      { leakId: target.id, merchant: target.merchant, monthly: target.monthly,
-        yearly: target.yearly, actionLabel: target.action.label,
-        draft: target.action.draft });
+  // Follow-ups that lean on session context.
+  if (/^(yes|yeah|yep|do it|go ahead|queue it|prepare it|plug it|approve it|fix it|cancel it|stop it)[.! ]*$/.test(q) ||
+      /^(plug|approve|fix|cancel|stop) (it|that|this one|the first one)[.! ]*$/.test(q)) {
+    if (!contextLeak) return reply('Nothing open left to plug. Everything found is decided.');
+    return propose(contextLeak, 'Queued for your OK');
   }
-  if (/biggest|worst|largest|top leak/.test(q)) {
-    return reply(a.biggest
-      ? `Your biggest open leak is ${a.biggest.title}: ${usd(a.biggest.monthly)} a month, ${usd(a.biggest.yearly)} a year. Evidence: ${a.biggest.evidence.split('\n')[0].replace(/\.+$/, '')}. Say "plug next" and I prepare the approval.`
-      : 'No open leaks right now. Everything found is already decided.');
+  if (/^(no|nope|not now|later|skip( it)?|leave it)[.! ]*$/.test(q)) {
+    return reply(contextLeak
+      ? `Left alone. ${contextLeak.merchant} keeps costing ${usd(contextLeak.monthly)} a month until you say otherwise — I will not queue anything.`
+      : 'Left alone. Nothing queued.');
   }
-  if (/how much|total|leaking|leak.*(month|year)/.test(q)) {
-    return reply(`You are leaking ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year, across ${open.length} open leaks. ` +
-      (open.length ? `Top three: ${open.slice(0, 3).map((l) => l.merchant + ' ' + usd(l.monthly) + '/mo').join(', ')}. ` : '') +
-      `Already plugged: ${usd(a.savedMonthly)} a month.`);
+  if (/^(why|how come|really|says who)[?!. ]*$/.test(q) && contextLeak) {
+    return describe(contextLeak, 'Because the charges say so.');
   }
-  if (/list|all leaks|show.*leak/.test(q)) {
+  if (ordLeak && /(what about|and|how about|the (first|second|third|fourth|fifth)|plug|fix)/.test(q)) {
+    if (/(plug|fix|approve|cancel)/.test(q)) return propose(ordLeak, 'Queued for your OK');
+    return describe(ordLeak, `Number ${ordinal[ordWord] + 1} on the list.`);
+  }
+  if (/top (3|three)|first (3|three)|biggest (3|three)/.test(q)) {
+    const top = open.slice(0, 3);
+    const sum = top.reduce((s, l) => s + l.monthly, 0);
+    return reply(top.length
+      ? `Plug the top ${top.length} (${top.map((l) => l.merchant).join(', ')}) and you keep ${usd(sum)} a month, ${usd(sum * 12)} a year. That is ${a.totalLeakingMonthly ? Math.round(sum / a.totalLeakingMonthly * 100) : 0}% of everything leaking. Say "plug next" and I queue ${top[0].merchant} first.`
+      : 'No open leaks — nothing to plug.', null, 'total');
+  }
+  if (/plug (them )?all|everything|all of (them|it)|every leak/.test(q)) {
     return reply(open.length
-      ? `Open leaks, biggest first: ${open.map((l, i) => `${i + 1}. ${l.merchant} ${usd(l.monthly)}/mo (${l.kind.replace(/-/g, ' ')})`).join(' ')}`
-      : 'No open leaks. Load fresh transactions and I will hunt again.');
+      ? `All ${open.length} open leaks together: ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year. I queue them one approval at a time so you stay in charge — first up is ${a.biggest.merchant} at ${usd(a.biggest.monthly)}/mo. Say "plug it".`
+      : 'Nothing open. All decided already.', null, 'total');
   }
-  if (/payday|balance|forecast|run out|make it/.test(q)) {
-    return reply(`Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, ${a.forecast.daysToPayday} days away. ` +
-      `Projected at payday: ${usd(a.forecast.projectedAtPayday)} as-is, ${usd(a.forecast.projectedPlugged)} if every open leak is plugged — a ${usd(a.forecast.projectedPlugged - a.forecast.projectedAtPayday)} difference. ` +
-      `Lowest point ${usd(a.forecast.lowPoint.balance)}${a.forecast.lowPoint.date ? ' on ' + a.forecast.lowPoint.date : ''}.`);
+  const wantsPlug = /(plug|approve|cancel|fix|stop|queue).*(next|it|that|biggest|worst|first)|what should i (do|plug|fix)|next (action|step|move)|where (do|should) i start|start where/.test(q);
+  if (wantsPlug || (/^(approve|plug|cancel|reject|fix)/.test(q) && (merchantHit || /next|biggest|it/.test(q)))) {
+    const target = merchantHit || ordLeak || a.biggest;
+    if (!target) return reply('No open leaks left to plug. Everything found is decided. I will keep patrolling.');
+    return propose(target);
   }
-  if (/where.*money|spend|spent|categor/.test(q)) {
+  if (/subscription|recurring|forgotten|unused|not using|still paying/.test(q)) {
+    const subs = open.filter((l) => ['forgotten', 'duplicate', 'trial', 'small-recurring'].includes(l.kind));
+    return reply(subs.length
+      ? `Still paying for: ${subs.map((l) => `${l.merchant} ${usd(l.monthly)}/mo (${l.kind.replace(/-/g, ' ')})`).join(', ')}. Together ${usd(subs.reduce((s, l) => s + l.monthly, 0))} a month. Name one and I queue its plug.`
+      : 'No forgotten or duplicate subscriptions in the open leaks.', null, 'leak');
+  }
+  if (/biggest|worst|largest|top leak|eating my money|draining|main problem/.test(q)) {
+    return a.biggest ? describe(a.biggest, 'The worst one.')
+      : reply('No open leaks right now. Everything found is already decided.');
+  }
+  if (/how much|total|leaking|losing|leak.*(month|year)|costing me/.test(q)) {
+    return reply(`You are leaking ${usd(a.totalLeakingMonthly)} a month, ${usd(a.totalLeakingYearly)} a year, across ${open.length} open leaks. ` +
+      (open.length ? `Worst three: ${open.slice(0, 3).map((l) => l.merchant + ' ' + usd(l.monthly) + '/mo').join(', ')}. ` : '') +
+      `Already plugged: ${usd(a.savedMonthly)} a month.`, null, 'total');
+  }
+  if (/list|all leaks|show.*leak|what else|anything else/.test(q)) {
+    return reply(open.length
+      ? `Open leaks, biggest first: ${open.map((l, i) => `${i + 1}. ${l.merchant} ${usd(l.monthly)}/mo (${l.kind.replace(/-/g, ' ')})`).join(' ')} Ask about any of them by name.`
+      : 'No open leaks. Load fresh transactions and I will hunt again.', null, 'leak');
+  }
+  if (/payday|balance|forecast|run out|make it|ok until|enough money|last until/.test(q)) {
+    const ok = a.forecast.projectedAtPayday >= 0;
+    return reply(`${ok ? 'You make it, but thinner than you should be.' : 'Careful — the projection goes under.'} Balance today ${usd(a.forecast.balance)}. Payday is ${a.forecast.nextPayday}, ${a.forecast.daysToPayday} days away. ` +
+      `Projected at payday: ${usd(a.forecast.projectedAtPayday)} as-is, ${usd(a.forecast.projectedPlugged)} if every open leak is plugged — ${usd(a.forecast.projectedPlugged - a.forecast.projectedAtPayday)} kept. ` +
+      `Lowest point ${usd(a.forecast.lowPoint.balance)}${a.forecast.lowPoint.date ? ' on ' + a.forecast.lowPoint.date : ''}.`, null, 'payday');
+  }
+  if (/where.*money|spend|spent|categor|going/.test(q)) {
     const top = Object.entries(a.byCategory).sort((x, y) => y[1] - x[1]).slice(0, 4)
       .map(([c, v]) => `${c} ${usd(v)}`).join(', ');
     return reply(top
-      ? `Last 30 days, biggest categories: ${top}. Separate from normal spending, ${usd(a.totalLeakingMonthly)} a month is leaking through ${open.length} open leaks.`
-      : 'No spending in the last 30 days in this data.');
+      ? `Last 30 days went mostly to: ${top}. On top of normal spending, ${usd(a.totalLeakingMonthly)} a month leaks through ${open.length} open leaks — ${a.biggest ? a.biggest.merchant + ' first at ' + usd(a.biggest.monthly) + '/mo' : 'none open'}.`
+      : 'No spending in the last 30 days in this data.', null, 'payday');
   }
-  if (/saved|plugged so far|progress/.test(q)) {
-    return reply(`You have plugged ${usd(a.savedMonthly)} a month so far (${usd(a.savedMonthly * 12)} a year back). Still leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks.`);
+  if (/saved|plugged so far|progress|how am i doing/.test(q)) {
+    return reply(decided.length
+      ? `Plugged so far: ${usd(a.savedMonthly)} a month (${usd(a.savedMonthly * 12)} a year back) from ${decided.filter((l) => l.decision === 'approved').length} approved plugs. Still leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks.`
+      : `Nothing plugged yet — ${usd(a.totalLeakingMonthly)} a month still leaking. ${a.biggest ? a.biggest.merchant + ' is the first one I would queue.' : ''}`, null, 'total');
   }
-  if (merchantHit) {
-    const l = merchantHit;
-    return reply(`${l.title}: ${usd(l.monthly)} a month, ${usd(l.yearly)} a year, ${Math.round(l.confidence * 100)}% confidence. ${l.recommendation} Say "plug ${l.merchant}" and I prepare the approval.`);
-  }
+  if (merchantHit) return describe(merchantHit);
+  if (ordLeak) return describe(ordLeak, `Number ${ordinal[ordWord] + 1} on the list.`);
   return reply(`Here is where you stand: leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, balance ${usd(a.forecast.balance)}, payday ${a.forecast.nextPayday}. ` +
-    'Try "biggest leak", "plug next", "payday forecast", or "list leaks" — I answer from your data, not from a script.');
+    'Try "where is my money going", "plug the biggest one", or name a merchant — I answer from your data.', null, 'total');
 }
-
 /* ------------------------------------------------------------------ */
 /* Memory + archive (live when connectors are, labelled when not)      */
 /* ------------------------------------------------------------------ */
@@ -1048,7 +1114,7 @@ async function handle(req, res, p) {
       const body = await readBody(req);
       if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
       if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
-      return send(res, 200, agentChat(body.text || ''));
+      return send(res, 200, agentChat(body.text || '', body.history));
     }
 
     if (p === '/api/ask' && req.method === 'POST') {
