@@ -492,6 +492,10 @@ document.querySelectorAll('.reveal').forEach((el) => {
      so buttons, links, inputs and chat never feel it. */
   const ripples = [];
   let rafId = 0;
+  const smooth = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   function drawRipples(now) {
     if (!ripples.length) return;
     const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
@@ -500,40 +504,65 @@ document.querySelectorAll('.reveal').forEach((el) => {
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
       const age = now - rp.t0;
-      const life = reducedMotion ? 360 : 950;
+      const life = reducedMotion ? 420 : 1500;
       if (age > life) { ripples.splice(i, 1); continue; }
       const k = age / life;
-      const ease = 1 - Math.pow(1 - k, 3);
-      const radius = reducedMotion ? 34 : 24 + ease * 190;
-      const fade = Math.sin(Math.min(1, k) * Math.PI); // in, then out
-      // Glyphs near the wavefront flare lime/amber, then settle back.
-      const c0 = Math.max(0, Math.floor((rp.x - radius - CELL_W) / CELL_W));
-      const c1 = Math.min(Math.ceil(innerWidth / CELL_W), Math.ceil((rp.x + radius + CELL_W) / CELL_W));
-      const r0 = Math.max(0, Math.floor((rp.y - radius - CELL_H) / CELL_H));
-      const r1 = Math.min(Math.ceil(innerHeight / CELL_H), Math.ceil((rp.y + radius + CELL_H) / CELL_H));
-      const bucket = Math.floor(age / 70);
+      if (reducedMotion) {
+        // One soft breath of light, no travelling wave.
+        const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, 90);
+        const a = 0.10 * Math.sin(k * Math.PI);
+        glow.addColorStop(0, `rgba(166,255,62,${a})`);
+        glow.addColorStop(1, 'rgba(166,255,62,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(rp.x - 90, rp.y - 90, 180, 180);
+        continue;
+      }
+      // Envelope rises gently, holds, then dissolves — never a hard cut.
+      const env = smooth(0, 0.16, k) * (1 - smooth(0.52, 1, k));
+      if (env <= 0.003) continue;
+      // Wavefront decelerates as it spreads, like light through water.
+      const radius = 16 + 248 * (1 - Math.pow(1 - k, 4));
+      const sigma = 30 + 46 * k; // band widens and softens as it travels
+      // Faint core glow under the wave, falling off smoothly.
+      const glowR = radius * 0.9;
+      const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, glowR);
+      glow.addColorStop(0, `rgba(166,255,62,${0.055 * env})`);
+      glow.addColorStop(0.7, `rgba(166,255,62,${0.02 * env})`);
+      glow.addColorStop(1, 'rgba(166,255,62,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(rp.x - glowR, rp.y - glowR, glowR * 2, glowR * 2);
+      // The wall's own glyphs light up as the front passes — same
+      // characters, same cells, just brighter — then settle back.
+      const reach = radius + sigma * 2.2;
+      const c0 = Math.max(0, Math.floor((rp.x - reach) / CELL_W));
+      const c1 = Math.min(Math.ceil(innerWidth / CELL_W), Math.ceil((rp.x + reach) / CELL_W));
+      const r0 = Math.max(0, Math.floor((rp.y - reach) / CELL_H));
+      const r1 = Math.min(Math.ceil(innerHeight / CELL_H), Math.ceil((rp.y + reach) / CELL_H));
       for (let r = r0; r <= r1; r++) {
+        // Row in tile space, so we brighten the glyph actually drawn there.
+        const tr = ((Math.round((r * CELL_H + off) / CELL_H) % TILE_ROWS) + TILE_ROWS) % TILE_ROWS;
         for (let c = c0; c <= c1; c++) {
           const gx = c * CELL_W + CELL_W / 2, gy = r * CELL_H + CELL_H / 2;
           const d = Math.hypot(gx - rp.x, gy - rp.y);
-          const band = Math.abs(d - radius);
-          if (band > 30) continue;
-          const strength = (1 - band / 30) * fade;
-          if (strength < 0.04) continue;
-          const h = hash(c + bucket * 131, r + Math.floor(off / CELL_H));
-          ctx.fillStyle = (h >> 5) % 4 === 0
-            ? `rgba(255,176,46,${0.75 * strength})`
-            : `rgba(166,255,62,${0.8 * strength})`;
+          const band = d - radius;
+          // Gaussian falloff around the front plus a whisper of wake inside.
+          let strength = Math.exp(-(band * band) / (2 * sigma * sigma));
+          if (d < radius) strength += 0.10 * Math.exp(-d / (radius * 0.55));
+          strength *= env;
+          if (strength < 0.02) continue;
+          const h = hash(c, tr);
+          if (h % 149 === 0) { // pixel bit in the wall catches the light
+            ctx.fillStyle = `rgba(255,214,120,${0.65 * strength})`;
+            ctx.fillRect(c * CELL_W + 5, r * CELL_H + 6, 5, 5);
+            continue;
+          }
+          const warm = (h >> 5) % 9 === 0; // a few amber glyphs, mostly lime
+          ctx.fillStyle = warm
+            ? `rgba(255,190,84,${0.62 * strength})`
+            : `rgba(190,255,120,${0.58 * strength})`;
           ctx.fillText(GLYPHS[h % GLYPHS.length], c * CELL_W + 2, r * CELL_H + 2);
-          if (h % 23 === 0) ctx.fillRect(c * CELL_W + 5, r * CELL_H + 6, 5, 5);
         }
       }
-      // One hairline ring, barely there, to carry the wave.
-      ctx.beginPath();
-      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(166,255,62,${0.16 * fade})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
     }
   }
   function draw(now) {
@@ -552,10 +581,10 @@ document.querySelectorAll('.reveal').forEach((el) => {
   }
   function poke(x, y) {
     ripples.push({ x, y, t0: performance.now() });
-    if (ripples.length > 6) ripples.shift();
+    if (ripples.length > 4) ripples.shift();
     if (reducedMotion) { // one soft, still ring, then gone
       draw();
-      setTimeout(draw, 380);
+      setTimeout(draw, 460);
       return;
     }
     if (!rafId) rafId = requestAnimationFrame(animate);
