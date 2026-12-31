@@ -824,7 +824,7 @@ async function sendChat(text) {
       box.innerHTML = '<b>Approval prepared — not executed yet</b>' +
         esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
-        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">${esc(km.approve)}</button>' +
+        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">Approve — ' + esc(r.proposal.actionLabel || 'plug it') + '</button>' +
         '<button class="btn btn-alt" data-chat-decide="rejected">Reject — keep paying</button></div>' +
         '';
       log.appendChild(box);
