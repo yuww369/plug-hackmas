@@ -48,7 +48,7 @@ const CONNECTOR_DEFS = [
   { name: 'box', env: 'BOX_GATEWAY_URL', role: 'Archive monthly report + receipt evidence (file id shown)' },
   { name: 'pinecone', env: 'PINECONE_GATEWAY_URL', role: 'Long-term memory: decisions, plugged leaks, total saved' },
   { name: 'deepgram', env: 'DEEPGRAM_GATEWAY_URL', role: 'Voice note in (STT), morning briefing out (TTS)' },
-  { name: 'gemini', env: 'GEMINI_GATEWAY_URL', role: 'Receipt OCR + negotiation draft polish (model connector)' },
+  { name: 'gemini', env: 'GEMINI_GATEWAY_URL', role: 'Agent chat LLM + receipt OCR (model connector)' },
   { name: 'openrouter', env: 'OPENROUTER_GATEWAY_URL', role: 'Model connector, alternative' },
   { name: 'workos', env: 'WORKOS_GATEWAY_URL', role: 'Optional sign-in; guest mode always works' },
 ];
@@ -491,7 +491,7 @@ function briefingText(a) {
 
 
 /* ------------------------------------------------------------------ */
-/* Scheduled night patrol + agent chat (deterministic, honest)         */
+/* Scheduled night patrol + agent chat (Gemini LLM, engine facts)     */
 /* ------------------------------------------------------------------ */
 const PATROL_CRON = '0 23 * * *'; // 23:00 UTC daily = 06:00 WIB briefing
 function nextPatrolAt(from) {
@@ -526,9 +526,10 @@ async function runPatrol(source) {
   return { patrol, memory: mem, analysis: fullAnalysis() };
 }
 
-/* Agent chat: answers only from the live analysis. No LLM connector is
- * connected, so PLUG says so plainly instead of pretending. Every number
- * below is read from the leak engine / forecast, never invented. */
+/* Agent chat: the deterministic engine below is the ground truth and the
+ * fallback. When the Gemini connector is live, the LLM only phrases an
+ * answer from that same live analysis (see agentChatLLM); every number is
+ * validated against engine facts before it reaches the user. */
 function agentChat(text, history) {
   const a = fullAnalysis();
   const q = String(text || '').slice(0, 2000).toLowerCase().trim();
@@ -681,6 +682,99 @@ function agentChat(text, history) {
   return reply(`Here is where you stand: leaking ${usd(a.totalLeakingMonthly)} a month across ${open.length} open leaks, balance ${usd(a.forecast.balance)}, payday ${a.forecast.nextPayday}. ` +
     'Try "where is my money going", "plug the biggest one", or name a merchant — I answer from your data.', null, 'total');
 }
+
+/* Gemini LLM layer: phrases answers, never invents facts. The prompt
+ * carries only engine output; the reply is rejected (deterministic
+ * fallback) if it contains any number the engine did not produce. */
+const GEMINI_MODELS = [process.env.GEMINI_MODEL, 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash']
+  .filter(Boolean).filter((m, i, arr) => arr.indexOf(m) === i);
+function agentStatus() {
+  return connectors.gemini.status === 'live'
+    ? { mode: 'llm-gemini', endpoint: 'POST /api/agent',
+        label: 'Gemini LLM live via Sprites connector — numbers from the leak engine, approvals still yours.' }
+    : { mode: 'deterministic', endpoint: 'POST /api/agent',
+        label: 'Deterministic agent — answers from live leak analysis, no LLM guessing.' };
+}
+function numbersIn(text) {
+  return (String(text).match(/-?\d[\d,]*\.?\d*/g) || [])
+    .map((n) => parseFloat(n.replace(/,/g, ''))).filter(Number.isFinite);
+}
+async function agentChatLLM(text, history) {
+  const draft = agentChat(text, history);
+  if (connectors.gemini.status !== 'live') return draft;
+  const a = fullAnalysis();
+  const open = a.leaks.filter((l) => !l.decision);
+  const context = {
+    transactionCount: a.transactionCount, source: a.source,
+    totalLeakingMonthly: a.totalLeakingMonthly, totalLeakingYearly: a.totalLeakingYearly,
+    savedMonthly: a.savedMonthly,
+    openLeaks: open.slice(0, 10).map((l) => ({ merchant: l.merchant, kind: l.kind,
+      monthly: l.monthly, yearly: l.yearly, confidencePct: Math.round(l.confidence * 100),
+      title: l.title, evidence: l.evidence, recommendation: l.recommendation,
+      preparedAction: l.action.label })),
+    forecast: { balance: a.forecast.balance, nextPayday: a.forecast.nextPayday,
+      daysToPayday: a.forecast.daysToPayday, projectedAtPayday: a.forecast.projectedAtPayday,
+      projectedPlugged: a.forecast.projectedPlugged,
+      lowPoint: a.forecast.lowPoint },
+    spendingLast30DaysByCategory: a.byCategory,
+    liveConnectors: connectorStatus().map((c) => c.name),
+    patrol: patrolInfo(),
+    proposalPrepared: draft.proposal
+      ? { merchant: draft.proposal.merchant, monthly: draft.proposal.monthly,
+          yearly: draft.proposal.yearly, action: draft.proposal.actionLabel } : null,
+  };
+  const hist = (Array.isArray(history) ? history : []).slice(-6)
+    .map((h) => clean((h && h.role) || 'user', 10) + ': ' + clean((h && h.text) || '', 500)).join('\n');
+  const prompt =
+    'You are PLUG, a personal money-leak guardian. Answer the user in plain, warm English, ' +
+    '2-5 short sentences, no markdown, no bullet list.\n' +
+    'HARD RULES: Use ONLY facts and numbers from CONTEXT below. Never invent, estimate, ' +
+    'round differently, or calculate new numbers. Copy dollar amounts exactly as given. ' +
+    'If the context cannot answer, say so and point at what you can see. ' +
+    'Nothing is ever executed without the user approving. Only say a proposal/action is ' +
+    'prepared or waiting for approval when proposalPrepared in CONTEXT is not null; ' +
+    'when it is null, never claim anything is prepared, queued, or waiting. ' +
+    'Never say anything is done.\n' +
+    (hist ? 'RECENT CHAT:\n' + hist + '\n' : '') +
+    'USER QUESTION: ' + clean(text, 2000) + '\n' +
+    'ENGINE DRAFT ANSWER (facts verified, rephrase freely): ' + draft.answer + '\n' +
+    'CONTEXT JSON: ' + JSON.stringify(context);
+  const allowed = numbersIn(JSON.stringify(context) + ' ' + draft.answer + ' ' + clean(text, 2000));
+  let lastErr = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      const r = await gatewayCall('gemini', '/v1beta/models/' + model + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 25000,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 400 },
+        }),
+      });
+      if (!r.ok) { lastErr = new Error('model ' + model + ' HTTP ' + r.status); continue; }
+      const j = await r.json().catch(() => ({}));
+      const parts = j.candidates && j.candidates[0] && j.candidates[0].content &&
+        j.candidates[0].content.parts;
+      let answer = parts ? parts.map((x) => x.text || '').join('').trim() : '';
+      if (!answer) throw new Error('Gemini returned no text');
+      answer = answer.replace(/\s+/g, ' ').slice(0, 1500);
+      const invented = numbersIn(answer).filter((n) =>
+        !allowed.some((m) => Math.abs(m - n) < 0.005));
+      if (invented.length) throw new Error('LLM invented numbers: ' + invented.join(','));
+      if (!draft.proposal && /(prepared|queued|waiting for your approval|proposal)/i.test(answer)) {
+        throw new Error('LLM invented a proposal');
+      }
+      if (draft.proposal && !/approv/i.test(answer)) {
+        answer += ' Nothing is executed yet — approve below and I count it as plugged.';
+      }
+      return { ...draft, answer, mode: 'llm-gemini', model,
+        label: 'Gemini LLM live via Sprites connector — numbers from the leak engine, approvals still yours.' };
+    } catch (e) { lastErr = e; if (/invented/.test(e.message)) break; }
+  }
+  return { ...draft, mode: 'deterministic-fallback',
+    label: 'Gemini LLM unavailable just now — deterministic fallback from your live leak analysis.',
+    llmError: lastErr ? clean(lastErr.message, 200) : 'unknown' };
+}
+
 /* ------------------------------------------------------------------ */
 /* Memory + archive (live when connectors are, labelled when not)      */
 /* ------------------------------------------------------------------ */
@@ -949,8 +1043,7 @@ async function handle(req, res, p) {
         transactionCount: state.transactions.length, source: state.source,
         savedMonthly: state.savedMonthly, savedTotal: state.savedTotal,
         patrol: patrolInfo(),
-        agent: { mode: 'deterministic', endpoint: 'POST /api/agent',
-          label: 'Deterministic agent — answers from live leak analysis, no LLM guessing.' },
+        agent: agentStatus(),
       });
     }
     if (p === '/api/analysis') return send(res, 200, fullAnalysis());
@@ -1032,7 +1125,7 @@ async function handle(req, res, p) {
         } catch (_) {}
         if (connectors.gemini.status === 'live') {
           try {
-            const r = await gatewayCall('gemini', '/v1beta/models/gemini-2.0-flash:generateContent', {
+            const r = await gatewayCall('gemini', '/v1beta/models/gemini-flash-lite-latest:generateContent', {
               method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 20000,
               body: JSON.stringify({ contents: [{ parts: [
                 { text: 'Extract merchant, total amount in USD, and date from this receipt. Reply JSON only: {"merchant":"","amount":0,"date":"YYYY-MM-DD"}' },
@@ -1114,7 +1207,7 @@ async function handle(req, res, p) {
       const body = await readBody(req);
       if (body.__badJson) return send(res, 400, { error: 'Request body must be valid JSON.' });
       if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
-      return send(res, 200, agentChat(body.text || '', body.history));
+      return send(res, 200, await agentChatLLM(body.text || '', body.history));
     }
 
     if (p === '/api/ask' && req.method === 'POST') {
@@ -1198,4 +1291,4 @@ if (require.main === module) {
     server.listen(PORT, 1024, () => console.log('PLUG listening on ' + PORT));
   });
 }
-module.exports = { analyze, forecast, demoTransactions, parseIngest, briefingText, agentChat, nextPatrolAt, PATROL_CRON };
+module.exports = { analyze, forecast, demoTransactions, parseIngest, briefingText, agentChat, agentChatLLM, agentStatus, nextPatrolAt, PATROL_CRON };

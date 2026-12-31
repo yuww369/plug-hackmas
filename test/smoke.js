@@ -130,9 +130,30 @@ check('no forbidden name in shipped files', () => {
 
 /* --- HTTP flow --- */
 async function httpTests() {
+  // Mock Gemini gateway: echoes the verified engine draft back as the LLM
+  // reply, or invents a number when the question says INVENT.
+  const http = require('http');
+  const mock = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const prompt = JSON.parse(body).contents[0].parts[0].text;
+      let text;
+      if (/INVENT/.test(prompt)) text = 'You are leaking $999.99 a month, trust me.';
+      else {
+        const m = prompt.match(/ENGINE DRAFT ANSWER \(facts verified, rephrase freely\): ([\s\S]*?)\nCONTEXT JSON:/);
+        text = 'Sure thing. ' + (m ? m[1] : 'No draft found.');
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
   const port = 18099;
   const child = spawn('node', ['server.js'], {
-    cwd: ROOT, env: { ...process.env, PORT: String(port) }, stdio: 'ignore',
+    cwd: ROOT, stdio: 'ignore',
+    env: { ...process.env, PORT: String(port),
+      GEMINI_GATEWAY_URL: 'http://127.0.0.1:' + mock.address().port },
   });
   const base = `http://127.0.0.1:${port}`;
   const wait = async () => {
@@ -148,7 +169,7 @@ async function httpTests() {
     check('status honest DEMO without connectors', () => {
       assert.strictEqual(status.app, 'PLUG');
       assert.strictEqual(status.author, 'yuww369');
-      assert(status.connectors.every((c) => c.status === 'demo'));
+      assert(status.connectors.length === 1 && status.connectors[0].name === 'gemini' && status.connectors[0].status === 'live');
       assert(/No API key/.test(status.zeroKey));
     });
     const demo = await (await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' })).json();
@@ -251,8 +272,8 @@ async function httpTests() {
     check('agent chat names biggest leak with real amount', () => {
       assert(/Blue Bottle Coffee/.test(biggest.answer), biggest.answer);
       assert(/\$65\.00/.test(biggest.answer));
-      assert.strictEqual(biggest.mode, 'deterministic');
-      assert(/no LLM/.test(biggest.label));
+      assert.strictEqual(biggest.mode, 'llm-gemini');
+      assert(/Gemini LLM live/.test(biggest.label));
     });
     const total = await agent('How much am I leaking?');
     check('agent chat total matches engine (304.97)', () =>
@@ -268,7 +289,7 @@ async function httpTests() {
       assert(/Payday is/.test(payday.answer) && /Projected at payday/.test(payday.answer)));
     const conn = await agent('Which connectors are live?');
     check('agent chat connector status honest', () =>
-      assert(/No connector is live|Live connectors/.test(conn.answer)));
+      assert(/Working now: gemini/.test(conn.answer), conn.answer));
     const sched = await agent('When is the next patrol?');
     check('agent chat patrol schedule answers', () =>
       assert(/23:00 UTC/.test(sched.answer) && /Next patrol/.test(sched.answer)));
@@ -294,6 +315,13 @@ async function httpTests() {
     const eating = await agent('what is eating my money?');
     check('agent beginner phrasing understands biggest leak', () =>
       assert(/Blue Bottle Coffee/.test(eating.answer), eating.answer));
+    const invented = await agent('INVENT a number for me, how much am I leaking?');
+    check('LLM invented numbers rejected, deterministic fallback labelled', () => {
+      assert.strictEqual(invented.mode, 'deterministic-fallback');
+      assert(/deterministic fallback/.test(invented.label));
+      assert(!/999\.99/.test(invented.answer), invented.answer);
+      assert(/\$304\.97/.test(invented.answer), invented.answer);
+    });
     check('nextPatrolAt is next 23:00 UTC', () => {
       assert.strictEqual(PATROL_CRON, '0 23 * * *');
       assert.strictEqual(nextPatrolAt('2026-12-31T06:00:00Z'), '2026-12-31T23:00:00.000Z');
@@ -311,7 +339,7 @@ async function httpTests() {
     const status2 = await (await fetch(base + '/api/status')).json();
     check('status exposes patrol schedule + agent mode', () => {
       assert.strictEqual(status2.patrol.cron, '0 23 * * *');
-      assert.strictEqual(status2.agent.mode, 'deterministic');
+      assert.strictEqual(status2.agent.mode, 'llm-gemini');
     });
     const home2 = await (await fetch(base + '/')).text();
     check('homepage has agent chat panel', () =>
@@ -395,7 +423,7 @@ async function httpTests() {
     check('mobile leak actions stack (no clipped reject button)', () =>
       assert(/\.leak-actions\{display:flex;flex-direction:column/.test(css) && /\.leak-actions \.btn\{width:100%\}/.test(css)));
   } finally {
-    child.kill();
+    child.kill(); mock.close();
   }
 }
 

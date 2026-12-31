@@ -29,8 +29,11 @@ CPU-only Sprite.
   running total of money saved.
 - **Agent chat** — talk to PLUG in the UI. Ask for your biggest leak, total
   leaking, payday forecast, or "plug next" and PLUG answers from your live
-  analysis and prepares the approval in chat. Honest label: deterministic
-  agent, no LLM guessing — every number comes from the leak engine.
+  analysis and prepares the approval in chat. The Gemini LLM (via the
+  Sprites connector, key outside the Sprite) phrases the answer, but every
+  number comes from the leak engine and is validated against it — a reply
+  with invented numbers is rejected for the deterministic fallback, and the
+  label in the UI says which mode answered.
 - **Scheduled night patrol** — runs automatically every day at 23:00 UTC
   (06:00 WIB) via a Sprite automation cron (`0 23 * * *`) that calls
   `POST /api/patrol` with `source: "scheduled"`. Last run, next run, and the
@@ -58,7 +61,7 @@ deterministic engine and labels every fallback.
 | Box | Archive monthly report + receipt evidence (file id shown) |
 | Pinecone | Long-term memory: decisions, plugged leaks, total saved (namespace `plug`) |
 | Deepgram | Voice note in (STT), morning briefing out (TTS) |
-| Gemini / OpenRouter | Receipt OCR, draft polish |
+| Gemini | Agent chat LLM + receipt OCR (numbers validated against the engine) |
 | WorkOS | Optional sign-in; guest mode always works |
 
 ## Run it

@@ -365,6 +365,7 @@ async function loadStatus() {
   $('connectors').innerHTML = s.connectors.map((c) => `
     <li class="reveal in"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
     <span class="status-pill ${c.status}">${c.status.toUpperCase()}</span></li>`).join('');
+  if (s.agent && s.agent.label && $('agentLabel')) $('agentLabel').textContent = s.agent.label;
   const dg = s.connectors.find((c) => c.name === 'deepgram');
   $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram, live.' : 'Browser voice.';
 }
@@ -781,7 +782,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
   targets.forEach((t) => io.observe(t));
 })();
 
-/* Agent chat: deterministic answers from live analysis, approval prepared
+/* Agent chat: Gemini LLM phrasing over live analysis (deterministic
+ * fallback), approval prepared
  * in chat and only executed when the user taps approve. */
 function chatAdd(text, who) {
   const log = $('chatLog'); if (!log) return null;
