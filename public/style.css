@@ -164,6 +164,7 @@ a{color:inherit}
 .section-head.center{margin-left:auto;margin-right:auto;text-align:center}
 .band h2{margin:0;font-family:var(--display);font-size:clamp(56px,7.5vw,104px);font-weight:400;line-height:.92;color:var(--open)}
 .section-sub{margin:24px 0 0;font-size:18px;line-height:1.85;color:var(--ink)}
+.plain-sub{color:var(--open);max-width:34em}
 .sub-dark{color:var(--ink)}
 .center-sub{margin-left:auto;margin-right:auto;max-width:640px}
 .hint{font-size:15px;color:var(--code);font-weight:600}
