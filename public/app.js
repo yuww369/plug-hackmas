@@ -433,38 +433,49 @@ document.querySelectorAll('.reveal').forEach((el) => {
   if (revealIO) revealIO.observe(el); else el.classList.add('in');
 });
 
-/* Ciphertext field: faint money glyphs drifting behind the page, parallax on
-   scroll. PLUG's own take on a locked-ledger backdrop — readable content sits
-   on pale "decrypted" bars above it. */
+/* Ciphertext wall: one dense field of small monospace glyphs behind the
+   whole page, hero to footer, with scattered lime/amber pixel bits.
+   A pre-rendered tile is blitted with a gentle parallax offset, so
+   scrolling never redraws thousands of glyphs. Reduced motion gets the
+   same wall, perfectly still. */
 (function field() {
   const canvas = document.getElementById('field');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const GLYPHS = '$€£¥%0123456789#@&*+=?';
-  const SIZE = 19, TILE_ROWS = 64;
-  // Pre-render one tall tile of glyphs once; scrolling just blits it with an
-  // offset. Redrawing thousands of fillText calls per scroll frame cost
-  // real fps (measured 23fps); drawImage keeps the same look for free.
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#@&%$*+=?/\\<>~^';
+  const CELL_W = 16, CELL_H = 19, TILE_ROWS = 72;
   const tile = document.createElement('canvas');
+  // Deterministic per-cell hash: dense and irregular, identical every load,
+  // and seamless because rows wrap inside the tile.
+  function hash(c, r) {
+    let h = (c * 374761393 + r * 668265263) >>> 0;
+    h = (h ^ (h >> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return (h ^ (h >> 16)) >>> 0;
+  }
   function buildTile(cols) {
-    tile.width = Math.max(1, cols * SIZE);
-    tile.height = TILE_ROWS * SIZE;
+    tile.width = Math.max(1, cols * CELL_W);
+    tile.height = TILE_ROWS * CELL_H;
     const t = tile.getContext('2d');
-    t.font = '13px Sometype, monospace';
+    t.font = '13px Sometype, ui-monospace, monospace';
     t.textBaseline = 'top';
     for (let r = 0; r < TILE_ROWS; r++) {
       for (let c = 0; c < cols; c++) {
-        const i = r * cols + c;
-        const tone = (i * 31 + r * 7) % 13;
-        if (tone === 0) { // scattered pixel square
-          t.fillStyle = (i % 2) ? 'rgba(166,255,62,.20)' : 'rgba(255,176,46,.16)';
-          t.fillRect(c * SIZE + 5, r * SIZE + 5, 6, 6); continue;
+        const h = hash(c, r);
+        const x = c * CELL_W, y = r * CELL_H;
+        if (h % 149 === 0) { // scattered pixel bit, lime or amber
+          t.fillStyle = (h >> 8) % 3
+            ? 'rgba(166,255,62,.55)' : 'rgba(255,176,46,.5)';
+          t.fillRect(x + 5, y + 6, 5, 5);
+          continue;
         }
-        if (tone > 9) continue;
-        t.fillStyle = tone === 1 ? 'rgba(166,255,62,.13)'
-          : tone === 2 ? 'rgba(255,176,46,.10)'
-          : 'rgba(46,107,74,.26)';
-        t.fillText(GLYPHS[(i * 7 + r * 13) % GLYPHS.length], c * SIZE + 3, r * SIZE + 2);
+        const tone = h % 100;
+        const alpha = 0.16 + ((h >> 7) % 24) / 100; // .16-.39, dim wall
+        t.fillStyle = tone < 4 ? `rgba(166,255,62,${alpha * 0.75})`
+          : tone < 7 ? `rgba(255,176,46,${alpha * 0.65})`
+          : tone < 11 ? `rgba(243,236,217,${alpha * 0.55})`
+          : `rgba(82,158,108,${alpha})`;
+        t.fillText(GLYPHS[h % GLYPHS.length], x + 2, y + 2);
       }
     }
   }
@@ -472,22 +483,24 @@ document.querySelectorAll('.reveal').forEach((el) => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildTile(Math.ceil(innerWidth / SIZE));
+    buildTile(Math.ceil(innerWidth / CELL_W) + 1);
     draw();
   }
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!tile.width) return;
-    const off = Math.floor(scrollY * 0.35) % tile.height;
+    const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
     for (let y = -off; y < innerHeight; y += tile.height) {
       ctx.drawImage(tile, 0, y);
     }
   }
-  let ticking = false;
-  addEventListener('scroll', () => {
-    if (ticking) return; ticking = true;
-    requestAnimationFrame(() => { draw(); ticking = false; });
-  }, { passive: true });
+  if (!reducedMotion) {
+    let ticking = false;
+    addEventListener('scroll', () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => { draw(); ticking = false; });
+    }, { passive: true });
+  }
   addEventListener('resize', build);
   build();
 })();
