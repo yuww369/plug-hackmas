@@ -90,11 +90,6 @@ function renderDashboard(a) {
   const plugged = a.savedMonthly || 0;
   const total = leaking + plugged;
   const pct = total > 0 ? Math.round((plugged / total) * 100) : 0;
-  const arc = $('gaugeArc');
-  if (arc) arc.style.strokeDashoffset = String(414.7 * (1 - (total > 0 ? plugged / total : 0)));
-  const gaugeSvg = document.querySelector('.gauge');
-  if (gaugeSvg) gaugeSvg.setAttribute('aria-label',
-    `Leaking ${fmt(leaking)} per month, ${pct}% of leaks plugged`);
   $('progressFill').style.width = pct + '%';
   $('progressPct').textContent = pct + '% plugged';
   $('progressBar').setAttribute('aria-valuenow', String(pct));
@@ -163,7 +158,7 @@ function render(a) {
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="pill pill-dark" data-demo>Load demo month</button> <a class="pill pill-outline" href="#add">Paste my transactions</a>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
@@ -172,10 +167,7 @@ function render(a) {
         style="--leak-accent:${st.c};--leak-tint:${st.tint}">
         <div class="leak-grid">
           <div>
-            <div class="leak-head">
-              <span class="leak-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${st.icon}</svg></span>
-              <h3 class="leak-title">${esc(l.title)}</h3>
-            </div>
+            <h3 class="leak-title">${esc(l.title)}</h3>
             <div class="badges">
               <span class="badge">${esc(l.kind.replace(/-/g, ' '))}</span>
               <span class="badge" title="Confidence means how sure PLUG is">${Math.round(l.confidence * 100)}% sure</span>
@@ -195,10 +187,9 @@ function render(a) {
               <div class="share-head"><span>share of leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
               <div class="share-track"><div class="share-fill" style="width:${Math.max(4, Math.round(l.monthly / maxMonthly * 100))}%"></div></div>
             </div>
-            ${sparkline(l)}
             <div class="leak-actions">
-              <button class="pill pill-cobalt" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
-              <button class="pill pill-soft" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
+              <button class="btn btn-main" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
+              <button class="btn btn-alt" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
             </div>
           </div>
         </div>
@@ -213,7 +204,7 @@ function render(a) {
           render(r.analysis);
           toast(`Decision saved to memory (${r.memory.mode}). ` +
             (btn.dataset.decide === 'approved' ? 'Leak plugged — total saved updated.' : 'PLUG will not nag about this one again.'));
-        } catch (e) { $('leakHint').innerHTML = '<span class="bar pink">' + esc(e.message) + '</span>'; busy(btn, false); }
+        } catch (e) { $('leakHint').innerHTML = '<span class="strip amber">' + esc(e.message) + '</span>'; busy(btn, false); }
       });
     });
   }
@@ -292,25 +283,15 @@ function drawChart(series) {
 async function loadStatus() {
   const s = await api('/api/status');
   $('zeroKey').innerHTML = '<span class="bar">' + esc(s.zeroKey) + '</span>';
-  const CONN_ICONS = {
-    box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
-    pinecone: '<ellipse cx="12" cy="12" rx="6" ry="9"/><path d="M6.5 9h11M6.5 15h11M12 3v18"/>',
-    deepgram: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
-    gemini: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z"/>',
-    openrouter: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 7.5 15.5 16M18 6h-6M6 18h6"/>',
-    workos: '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
-  };
   $('connectors').innerHTML = s.connectors.map((c) => `
-    <li class="reveal in"><span class="conn-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${CONN_ICONS[c.name] || CONN_ICONS.box}</svg></span>
-    <span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
-    <span class="status-pill ${c.status}"><span class="dot"></span>${c.status.toUpperCase()}</span></li>`).join('');
+    <li class="reveal in"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
+    <span class="status-pill ${c.status}">${c.status.toUpperCase()}</span></li>`).join('');
   const dg = s.connectors.find((c) => c.name === 'deepgram');
   $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram, live.' : 'Browser voice.';
 }
 async function refresh() { render(await api('/api/analysis')); }
 
 $('demoBtn').addEventListener('click', (e) => loadDemo(e.currentTarget));
-$('demoBtn2').addEventListener('click', (e) => loadDemo(e.currentTarget));
 bindDemoButtons(document);
 $('resetBtn').addEventListener('click', async () => {
   try {
@@ -453,7 +434,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const GLYPHS = '$€£¥%0123456789#@&*+=?';
-  const SIZE = 24, TILE_ROWS = 48;
+  const SIZE = 19, TILE_ROWS = 64;
   // Pre-render one tall tile of glyphs once; scrolling just blits it with an
   // offset. Redrawing thousands of fillText calls per scroll frame cost
   // real fps (measured 23fps); drawImage keeps the same look for free.
@@ -462,17 +443,21 @@ document.querySelectorAll('.reveal').forEach((el) => {
     tile.width = Math.max(1, cols * SIZE);
     tile.height = TILE_ROWS * SIZE;
     const t = tile.getContext('2d');
-    t.font = '15px Sometype, monospace';
+    t.font = '13px Sometype, monospace';
     t.textBaseline = 'top';
     for (let r = 0; r < TILE_ROWS; r++) {
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
-        const tone = (i * 31) % 11;
-        if (tone > 6) continue;
-        t.fillStyle = tone === 0 ? 'rgba(166,255,62,.09)'
-          : tone === 1 ? 'rgba(255,176,46,.07)'
-          : 'rgba(46,107,74,.17)';
-        t.fillText(GLYPHS[(i * 7 + r * 13) % GLYPHS.length], c * SIZE + 4, r * SIZE + 3);
+        const tone = (i * 31 + r * 7) % 13;
+        if (tone === 0) { // scattered pixel square
+          t.fillStyle = (i % 2) ? 'rgba(166,255,62,.20)' : 'rgba(255,176,46,.16)';
+          t.fillRect(c * SIZE + 5, r * SIZE + 5, 6, 6); continue;
+        }
+        if (tone > 9) continue;
+        t.fillStyle = tone === 1 ? 'rgba(166,255,62,.13)'
+          : tone === 2 ? 'rgba(255,176,46,.10)'
+          : 'rgba(46,107,74,.26)';
+        t.fillText(GLYPHS[(i * 7 + r * 13) % GLYPHS.length], c * SIZE + 3, r * SIZE + 2);
       }
     }
   }
@@ -611,8 +596,8 @@ async function sendChat(text) {
       box.innerHTML = '<b>Approval prepared — not executed yet</b>' +
         esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
-        '<div class="row"><button class="pill pill-cobalt" data-chat-decide="approved">Approve &amp; plug it</button>' +
-        '<button class="pill pill-soft" data-chat-decide="rejected">Reject — keep paying</button></div>' +
+        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">Approve &amp; plug it</button>' +
+        '<button class="btn btn-alt" data-chat-decide="rejected">Reject — keep paying</button></div>' +
         '';
       log.appendChild(box);
       log.scrollTop = log.scrollHeight;

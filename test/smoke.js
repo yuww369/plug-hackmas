@@ -339,7 +339,7 @@ async function httpTests() {
     const traversal = await fetch(base + '/..%2f..%2fserver.js');
     check('path traversal does not serve source', () => assert.strictEqual(traversal.status, 404));
     check('mobile leak actions stack (no clipped reject button)', () =>
-      assert(/\.leak-actions\{flex-direction:column\}/.test(css)));
+      assert(/\.leak-actions\{display:flex;flex-direction:column/.test(css) && /\.leak-actions \.btn\{width:100%\}/.test(css)));
   } finally {
     child.kill();
   }
