@@ -339,7 +339,9 @@ async function httpTests() {
       assert(!/drawCursorLight|pointermove|pointerleave/i.test(appJs));
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
       const css2 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-      assert(/backdrop-filter:blur\(20px\) saturate\(1\.7\)/.test(css2)); // real glass
+      assert(/backdrop-filter:blur\(14px\) saturate\(1\.85\) brightness\(1\.16\)/.test(css2)); // real glass panels
+      assert(/rgba\(23,92,58,\.17\)/.test(css2) && /rgba\(7,26,18,\.30\)/.test(css2)); // low tint, glyphs show through
+      assert((css2.match(/backdrop-filter:blur\(10px\)/g) || []).length >= 10); // chips/labels same glass
     });
     check('leak cards use plain labels', () =>
       assert(/You lose/.test(appJs) && /card-label">Proof</.test(appJs) &&
