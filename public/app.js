@@ -504,7 +504,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
       const age = now - rp.t0;
-      const life = reducedMotion ? 420 : 1600;
+      const life = reducedMotion ? 420 : 1400;
       if (age > life) { ripples.splice(i, 1); continue; }
       const k = age / life;
       if (reducedMotion) {
@@ -518,17 +518,17 @@ document.querySelectorAll('.reveal').forEach((el) => {
         continue;
       }
       // Envelope rises gently, holds, then dissolves — never a hard cut.
-      const env = smooth(0, 0.08, k) * (1 - smooth(0.55, 1, k));
+      const env = smooth(0, 0.06, k) * (1 - smooth(0.68, 1, k));
       if (env <= 0.003) continue;
       // Wavefront decelerates as it spreads, like light through water.
-      const radius = 20 + 380 * (1 - Math.pow(1 - k, 3));
-      const sigma = 38 + 56 * k; // band widens and softens as it travels
+      const radius = 24 + 470 * (1 - Math.pow(1 - k, 3));
+      const sigma = 72 + 88 * k; // wide bright band, softens as it travels
       // Faint core glow under the wave, falling off smoothly.
       const glowR = radius * 0.9;
       const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, glowR);
-      glow.addColorStop(0, `rgba(166,255,62,${0.17 * env})`);
-      glow.addColorStop(0.55, `rgba(166,255,62,${0.08 * env})`);
-      glow.addColorStop(0.85, `rgba(255,176,46,${0.035 * env})`);
+      glow.addColorStop(0, `rgba(166,255,62,${0.30 * env})`);
+      glow.addColorStop(0.5, `rgba(166,255,62,${0.16 * env})`);
+      glow.addColorStop(0.82, `rgba(255,176,46,${0.08 * env})`);
       glow.addColorStop(1, 'rgba(166,255,62,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(rp.x - glowR, rp.y - glowR, glowR * 2, glowR * 2);
@@ -549,9 +549,9 @@ document.querySelectorAll('.reveal').forEach((el) => {
           // Bright front, a softer echo behind it, and a lit wake inside.
           let strength = Math.exp(-(band * band) / (2 * sigma * sigma));
           const echo = d - radius * 0.58;
-          strength += 0.38 * Math.exp(-(echo * echo) / (2 * sigma * sigma));
-          if (d < radius) strength += 0.24 * Math.exp(-d / (radius * 0.55));
-          strength *= env;
+          strength += 0.55 * Math.exp(-(echo * echo) / (2 * sigma * sigma));
+          if (d < radius) strength += 0.42 * Math.exp(-d / (radius * 0.6));
+          strength *= env * 1.45;
           if (strength < 0.015) continue;
           const h = hash(c, tr);
           if (h % 149 === 0) { // pixel bit in the wall catches the light
@@ -560,19 +560,28 @@ document.querySelectorAll('.reveal').forEach((el) => {
             continue;
           }
           const warm = (h >> 5) % 9 === 0; // a few amber glyphs, mostly lime
+          const a = Math.min(1, strength);
+          // Near the front glyphs briefly re-decrypt into other characters.
+          const tick = Math.floor(age / 70);
+          const ch = strength > 0.55
+            ? GLYPHS[(h + tick * 31) % GLYPHS.length]
+            : GLYPHS[h % GLYPHS.length];
           ctx.fillStyle = warm
-            ? `rgba(255,196,92,${Math.min(1, 1.05 * strength)})`
-            : `rgba(196,255,128,${Math.min(1, 0.98 * strength)})`;
-          ctx.fillText(GLYPHS[h % GLYPHS.length], c * CELL_W + 2, r * CELL_H + 2);
+            ? `rgba(255,176,46,${0.55 * a})` : `rgba(166,255,62,${0.55 * a})`;
+          ctx.fillText(ch, c * CELL_W + 1, r * CELL_H + 2);
+          ctx.fillText(ch, c * CELL_W + 3, r * CELL_H + 2);
+          ctx.fillStyle = warm
+            ? `rgba(255,214,130,${a})` : `rgba(220,255,170,${a})`;
+          ctx.fillText(ch, c * CELL_W + 2, r * CELL_H + 2);
         }
       }
       // Soft luminous rim riding the front, dissolving as it spreads.
       ctx.beginPath();
       ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(196,255,128,${0.34 * env * (1 - k * 0.7)})`;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = 'rgba(166,255,62,.8)';
-      ctx.shadowBlur = 18 * env;
+      ctx.strokeStyle = `rgba(196,255,128,${0.55 * env * (1 - k * 0.55)})`;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = 'rgba(166,255,62,.95)';
+      ctx.shadowBlur = 30 * env;
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
