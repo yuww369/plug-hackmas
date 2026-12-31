@@ -294,6 +294,19 @@ async function httpTests() {
     const home2 = await (await fetch(base + '/')).text();
     check('homepage has agent chat panel', () =>
       assert(/Talk to PLUG/.test(home2) && /chatLog/.test(home2) && /patrolStatus/.test(home2)));
+    check('homepage is beginner friendly', () =>
+      assert(/Load demo or paste transactions/.test(home2) &&
+        /See your leaks with proof/.test(home2) &&
+        /Approve a plug/.test(home2) &&
+        /PLUG patrols nightly/.test(home2) &&
+        /Ask in plain words/.test(home2) &&
+        /Paste format example/.test(home2) &&
+        /Connector means a connected service/.test(home2)));
+    const appJs = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
+    check('leak cards use plain labels', () =>
+      assert(/You lose/.test(appJs) && /Proof — why PLUG flagged this/.test(appJs) &&
+        /What to do/.test(appJs) && /never nags again/.test(appJs) &&
+        /updateGuide/.test(appJs)));
     await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
     const emptyArchive = await fetch(base + '/api/archive', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },

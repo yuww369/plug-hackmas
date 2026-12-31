@@ -116,8 +116,21 @@ function renderDashboard(a) {
     .forEach((f) => { f.style.width = f.dataset.w + '%'; }));
 }
 
+function updateGuide(a) {
+  const guide = $('guide'); if (!guide) return;
+  const open = a.leaks.filter((l) => !l.decision).length;
+  const approved = a.leaks.filter((l) => l.decision === 'approved').length;
+  const active = !a.transactionCount ? 1 : approved > 0 || !open ? 4 : 3;
+  guide.querySelectorAll('[data-guide]').forEach((li) => {
+    const n = Number(li.dataset.guide);
+    li.classList.toggle('active', n === active);
+    li.classList.toggle('done', n < active || (n === 2 && !!a.transactionCount));
+    if (n === active) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  });
+}
 let firstRender = true;
 function render(a) {
+  updateGuide(a);
   current = a;
   const dash = $('dash');
   if (dash) { dash.classList.remove('is-loading'); dash.setAttribute('aria-busy', 'false'); }
@@ -150,7 +163,7 @@ function render(a) {
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Nothing to show yet') + '</p><p>' + (a.transactionCount ? 'Either you are disciplined, or PLUG needs more history.' : 'Load the demo month and PLUG will hunt in seconds.') + '</p>' + (a.transactionCount ? '' : '<button class="pill pill-dark" data-demo>Load demo month</button>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p>' + (a.transactionCount ? 'Good news — nothing is leaking in this data. Add more history if you want a deeper check.' : 'First time? Click the demo and PLUG will find example leaks in seconds. Or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example">Paste format example:<br><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="pill pill-dark" data-demo>Load demo month</button> <a class="pill pill-outline" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
@@ -165,18 +178,21 @@ function render(a) {
             </div>
             <div class="badges">
               <span class="badge">${esc(l.kind.replace(/-/g, ' '))}</span>
-              <span class="badge">${Math.round(l.confidence * 100)}% confidence</span>
+              <span class="badge" title="Confidence means how sure PLUG is">${Math.round(l.confidence * 100)}% sure</span>
               ${l.decision ? `<span class="badge state-${l.decision}"><span class="dot"></span>${l.decision}</span>` : '<span class="badge awaiting"><span class="dot"></span>awaiting your approval</span>'}
             </div>
+            <p class="card-label">Proof — why PLUG flagged this</p>
             <div class="evidence">${esc(l.evidence)}</div>
+            <p class="card-label">What to do</p>
             <p class="rec">${esc(l.recommendation)}</p>
-            <details><summary>${esc(l.action.label)} — preview</summary><div class="draft">${esc(l.action.draft)}</div></details>
+            <details><summary>See the ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
           </div>
           <div class="leak-side">
+            <div class="lose-label">You lose</div>
             <div class="leak-amount">${fmt(l.monthly)}<small>/mo</small></div>
-            <div class="leak-year">${fmt(l.yearly)} per year</div>
+            <div class="leak-year">That is ${fmt(l.yearly)} every year</div>
             <div class="share">
-              <div class="share-head"><span>Share of total leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
+              <div class="share-head"><span>Part of your total leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
               <div class="share-track"><div class="share-fill" style="width:${Math.max(4, Math.round(l.monthly / maxMonthly * 100))}%"></div></div>
             </div>
             ${sparkline(l)}
@@ -184,6 +200,7 @@ function render(a) {
               <button class="pill pill-cobalt" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
               <button class="pill pill-soft" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
             </div>
+            <p class="decision-help">Approve = count this as plugged and saved.<br>Reject = keep paying, PLUG never nags again.</p>
           </div>
         </div>
       </article>`; }).join('');
@@ -203,7 +220,7 @@ function render(a) {
   }
 
   if (a.patrol && $('patrolStatus')) {
-    $('patrolStatus').textContent = 'Scheduled patrol: ' + a.patrol.schedule +
+    $('patrolStatus').textContent = 'Nightly check (patrol) schedule: ' + a.patrol.schedule +
       ' · Next: ' + new Date(a.patrol.nextAt).toUTCString() +
       (a.patrol.lastAt ? ' · Last: ' + new Date(a.patrol.lastAt).toUTCString() +
         ' (' + a.patrol.lastSource + ', ' + a.patrol.openLeaks + ' open leaks)' : ' · No patrol run yet');
@@ -211,9 +228,9 @@ function render(a) {
   const f = a.forecast;
   $('forecastHint').innerHTML = a.transactionCount ? `<span class="bar">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
   $('forecastFacts').innerHTML = a.transactionCount ? `
-    <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>projected at payday</span></div>
-    <div class="fact good"><b>${fmt(f.projectedPlugged)}</b><span>if every open leak is plugged</span></div>
-    <div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest point (${esc(f.lowPoint.date || '')})</span></div>` : '';
+    <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>left at payday if nothing changes</span></div>
+    <div class="fact good"><b>${fmt(f.projectedPlugged)}</b><span>left at payday if you plug every leak</span></div>
+    <div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest your money gets (${esc(f.lowPoint.date || '')})</span></div>` : '';
   drawChart(f.series || []);
 }
 
@@ -289,7 +306,7 @@ async function loadStatus() {
   $('connectors').innerHTML = s.connectors.map((c) => `
     <li class="reveal in"><span class="conn-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${CONN_ICONS[c.name] || CONN_ICONS.box}</svg></span>
     <span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
-    <span class="status-pill ${c.status}"><span class="dot"></span>${c.status.toUpperCase()}</span></li>`).join('');
+    <span class="status-pill ${c.status}"><span class="dot"></span>${c.status.toUpperCase()}${c.status === 'live' ? ' — working now' : ''}</span></li>`).join('');
   const dg = s.connectors.find((c) => c.name === 'deepgram');
   $('voiceHint').textContent = dg && dg.status === 'live' ? 'Deepgram voice, live.' : 'Browser voice (Deepgram demo).';
 }
@@ -560,7 +577,8 @@ async function sendChat(text) {
         esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
         '<div class="row"><button class="pill pill-cobalt" data-chat-decide="approved">Approve &amp; plug it</button>' +
-        '<button class="pill pill-soft" data-chat-decide="rejected">Reject — keep paying</button></div>';
+        '<button class="pill pill-soft" data-chat-decide="rejected">Reject — keep paying</button></div>' +
+        '<p class="decision-help">Approve = count it as plugged. Reject = never nag again.</p>';
       log.appendChild(box);
       log.scrollTop = log.scrollHeight;
       box.querySelectorAll('[data-chat-decide]').forEach((btn) => {

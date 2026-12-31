@@ -29,7 +29,7 @@
   </nav>
   <div class="nav-actions">
     <button id="patrolBtn" class="pill pill-glass">Run night patrol</button>
-    <button id="demoBtn" class="pill pill-primary">Load demo month</button>
+    <button id="demoBtn" class="pill pill-glass">Load demo month</button>
   </div>
 </header>
 
@@ -42,10 +42,17 @@
       <p class="hero-sub"><span class="bar">Forgotten subscriptions, quiet price rises, bill spikes, small charges that add up.</span>
         <span class="bar pink">Every leak comes with evidence and a ready action.</span>
         <span class="bar">Nothing moves without your approval.</span></p>
+      <p class="beginner-note">New here? You do not need a bank or wallet. Start with the demo — it takes one click.</p>
+      <ol class="guide" id="guide" aria-label="How to use PLUG">
+        <li data-guide="1" class="active"><b>1</b><span>Load demo or paste transactions</span></li>
+        <li data-guide="2"><b>2</b><span>See your leaks with proof</span></li>
+        <li data-guide="3"><b>3</b><span>Approve a plug</span></li>
+        <li data-guide="4"><b>4</b><span>PLUG patrols nightly</span></li>
+      </ol>
       <div class="hero-cta">
         <button id="demoBtn2" class="pill pill-primary pill-lg">Load demo month
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <a class="pill pill-outline-dark pill-lg" href="#add">Use your own money</a>
+        <a class="pill pill-outline-dark" href="#add">Use your own money instead</a>
       </div>
       <p class="source-line" id="sourceLine" aria-live="polite">Loading your leaks…</p>
     </div>
@@ -68,23 +75,23 @@
           </svg>
           <div class="gauge-center">
             <span class="gauge-num" id="leakNum">…</span>
-            <span class="gauge-label">leaking / month</span>
+            <span class="gauge-label">you lose each month</span>
           </div>
         </div>
         <div class="dash-stats" aria-live="polite">
-          <div class="dstat"><span class="dstat-num" id="yearNum">…</span><span class="dstat-label">leaking per year</span></div>
-          <div class="dstat"><span class="dstat-num accent" id="savedNum">…</span><span class="dstat-label" id="savedLabel">plugged per month</span></div>
-          <div class="dstat"><span class="dstat-num" id="balanceNum">…</span><span class="dstat-label">balance today</span></div>
+          <div class="dstat"><span class="dstat-num" id="yearNum">…</span><span class="dstat-label">you lose each year</span></div>
+          <div class="dstat"><span class="dstat-num accent" id="savedNum">…</span><span class="dstat-label" id="savedLabel">saved each month</span></div>
+          <div class="dstat"><span class="dstat-num" id="balanceNum">…</span><span class="dstat-label">money you have today</span></div>
         </div>
       </div>
       <div class="progress-block">
-        <div class="progress-head"><span>Plugged vs leaking</span><span id="progressPct">Loading…</span></div>
+        <div class="progress-head"><span>Fixed vs still leaking</span><span id="progressPct">Loading…</span></div>
         <div class="progress" role="progressbar" aria-label="Share plugged" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
           <div class="progress-fill" id="progressFill"></div>
         </div>
       </div>
       <div class="cat-block">
-        <p class="cat-title">Where it goes <span>top categories, last 30 days</span></p>
+        <p class="cat-title">Where your money goes <span>biggest spending areas, last 30 days</span></p>
         <div id="catBars" class="cat-bars"><p class="cat-empty">Loading your spending shape…</p></div>
       </div>
     </div>
@@ -96,18 +103,18 @@
     <div class="page">
       <div class="section-head reveal">
         <p class="eyebrow">How it works</p>
-        <h2 id="how-title">Three steps.<br>No surprises.</h2>
+        <h2 id="how-title">Simple steps.<br>No surprises.</h2>
       </div>
       <ol class="steps">
         <li class="reveal"><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg></span>
-          <span class="step-num">01</span><h3>PLUG patrols</h3>
-          <p>Every night it reads your transactions and hunts forgotten subscriptions, quiet price rises, bill spikes, and small charges that add up.</p></li>
+          <span class="step-num">01</span><h3>PLUG checks nightly</h3>
+          <p>Patrol means a nightly check. PLUG reads your transactions and looks for forgotten subscriptions, quiet price rises, big bill jumps, and small charges that add up.</p></li>
         <li class="reveal"><span class="step-icon teal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8M8.5 11l2 2 3.5-4"/></svg></span>
-          <span class="step-num">02</span><h3>Every leak comes with proof</h3>
-          <p>The exact charges, what they cost per month and per year, and a ready-to-send action — negotiation, dispute, or cancellation draft.</p></li>
+          <span class="step-num">02</span><h3>You see the proof</h3>
+          <p>Each leak shows the exact charges, what you lose each month and year, and a ready message to negotiate, dispute, or cancel.</p></li>
         <li class="reveal"><span class="step-icon pink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6M15 3v6M6 9h12v2.5a6 6 0 0 1-12 0zM12 17.5V21"/></svg></span>
-          <span class="step-num">03</span><h3>You approve, PLUG remembers</h3>
-          <p>Nothing is cancelled or archived without your approval. Decisions are remembered, so rejected suggestions never nag twice.</p></li>
+          <span class="step-num">03</span><h3>You decide</h3>
+          <p>Approve means count it as plugged. Reject means PLUG will never nag about it again. Nothing happens without your OK.</p></li>
       </ol>
     </div>
   </section>
@@ -117,14 +124,16 @@
       <div class="section-head reveal">
         <p class="eyebrow">Evidence first · approval always</p>
         <h2 id="leaks-title">Leaks found</h2>
-        <p class="section-sub" id="leakHint"><span class="bar">Each leak shows its proof, what it costs you, and the exact action PLUG prepared. You decide.</span></p>
+        <p class="section-sub" id="leakHint"><span class="bar">Start at the top — biggest loss first. Each card shows what you lose, the proof, and what to do. You decide.</span></p>
       </div>
       <div id="leaks" class="leaks">
         <div class="empty-card">
           <span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
           <p class="empty-title">Nothing to show yet</p>
-          <p>Load the demo month and PLUG will hunt in seconds — or paste your own transactions further down.</p>
+          <p>First time? Click the demo. PLUG will find example leaks in seconds. Or paste your own transactions further down.</p>
+          <p class="empty-example">Paste format example:<br><code>2026-12-03,StreamFlix,-15.49,streaming</code></p>
           <button class="pill pill-dark" data-demo>Load demo month</button>
+          <a class="pill pill-outline" href="#add">Paste my transactions</a>
         </div>
       </div>
     </div>
@@ -133,14 +142,14 @@
   <section class="band band-dark" id="cashflow" aria-labelledby="cashflow-title">
     <div class="page">
       <div class="section-head reveal">
-        <p class="eyebrow eyebrow-dark">To payday</p>
-        <h2 id="cashflow-title">Cashflow, with and<br>without the leaks</h2>
+        <p class="eyebrow eyebrow-dark">Until payday</p>
+        <h2 id="cashflow-title">Will your money<br>last to payday?</h2>
         <p class="section-sub sub-dark" id="forecastHint"><span class="bar">Load data to see your projected balance.</span></p>
       </div>
       <div class="panel chart-panel reveal">
         <div class="chart-legend" aria-hidden="true">
-          <span><i class="swatch swatch-asis"></i>As-is</span>
-          <span><i class="swatch swatch-plugged"></i>Leaks plugged</span>
+          <span><i class="swatch swatch-asis"></i>If nothing changes</span>
+          <span><i class="swatch swatch-plugged"></i>If you plug the leaks</span>
           <span class="legend-payday"><i class="payday-dot"></i>Payday</span>
         </div>
         <canvas id="chart" height="280" role="img" aria-label="Projected balance to payday, as-is versus leaks plugged"></canvas>
@@ -154,7 +163,7 @@
       <div class="split-text reveal">
         <p class="eyebrow">Night patrol</p>
         <h2 id="briefing-title">Wake up to a briefing,<br>not a surprise</h2>
-        <p class="section-sub"><span class="bar">PLUG patrols while you sleep and reports what leaked, what it plugged with your approval, and what needs a decision today.</span> <span class="bar cyan">Ask it anything about your money.</span></p>
+        <p class="section-sub"><span class="bar">You wake up knowing what leaked and what needs your decision today.</span> <span class="bar cyan">Patrol is just PLUG's nightly check while you sleep.</span></p>
         <div class="row">
           <button id="speakBtn" class="pill pill-soft">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
@@ -191,6 +200,7 @@
         <h2 id="agent-title">An agent that answers<br>from your data</h2>
         <p class="section-sub"><span class="bar">Ask about your biggest leak, payday, or what to plug next.</span>
           <span class="bar cyan">PLUG prepares the approval in chat — nothing moves until you approve it.</span></p>
+        <p class="plain-hint">Ask in plain words — tap a question below or type your own.</p>
         <p class="hint" id="agentLabel">Deterministic agent — answers from your live leak analysis, no LLM guessing.</p>
       </div>
       <div class="panel agent-panel reveal">
@@ -199,7 +209,7 @@
           <span class="panel-badge"><span class="live-dot" aria-hidden="true"></span>On patrol</span>
         </div>
         <div id="chatLog" class="chat-log" aria-live="polite">
-          <div class="chat-msg agent">Hey. Load the demo month, then ask me: “What is my biggest leak?” or say “plug next”.</div>
+          <div class="chat-msg agent">Hey. Ask in plain words. Try: “What is my biggest leak?” or tap a question below.</div>
         </div>
         <div class="chat-chips" id="chatChips"></div>
         <form id="chatForm" class="ask">
@@ -218,7 +228,7 @@
       <div class="split-text reveal">
         <p class="eyebrow">Your money, your data</p>
         <h2 id="add-title">Bring your own<br>transactions</h2>
-        <p class="section-sub"><span class="bar">Paste a CSV export or add a receipt. PLUG analyses it in place — decisions you make are remembered, so rejected suggestions never nag twice.</span></p>
+        <p class="section-sub"><span class="bar">No bank login. Paste transactions or add a receipt, and PLUG checks them here.</span></p>
         <div class="archive-box">
           <p class="panel-label">Archive</p>
           <p class="hint">Monthly report and evidence, archived only with your approval.</p>
@@ -230,11 +240,12 @@
         </div>
       </div>
       <div class="panel reveal">
-        <label for="ingest">Paste transactions <span class="hint">CSV: date,name,amount,category</span></label>
+        <label for="ingest">Paste transactions <span class="hint">one per line: date, name, amount, category</span></label>
+        <p class="paste-example">Example:<br><code>2026-12-01,Salary,3200,income</code><br><code>2026-12-03,StreamFlix,-15.49,streaming</code><br><span>Money in is positive. Money out starts with minus.</span></p>
         <textarea id="ingest" rows="5" maxlength="2000000" spellcheck="false"
           placeholder="2026-12-01,Salary,3200,income&#10;2026-12-03,StreamFlix,-15.49,streaming,watched weekly"></textarea>
         <div class="row">
-          <button id="ingestBtn" class="pill pill-dark">Analyze</button>
+          <button id="ingestBtn" class="pill pill-dark">Check my transactions</button>
           <span class="hint" id="ingestHint" aria-live="polite"></span>
         </div>
         <hr class="rule">
@@ -255,8 +266,10 @@
   <section class="band band-dark" id="proof" aria-labelledby="proof-title">
     <div class="page">
       <div class="section-head center reveal">
-        <p class="eyebrow eyebrow-dark">Zero-key proof</p>
-        <h2 id="proof-title">No API key ever<br>touches this Sprite</h2>
+        <p class="eyebrow eyebrow-dark">Connected services</p>
+        <h2 id="proof-title">Helpful services,<br>keys kept outside</h2>
+        <p class="section-sub sub-dark center-sub"><span class="bar">These connected services remember your decisions, read the briefing aloud, and archive reports — only with your approval.</span></p>
+        <p class="plain-hint center-hint">Connector means a connected service. LIVE means it is working now.</p>
         <p class="section-sub sub-dark center-sub" id="zeroKey"><span class="bar">Checking connector status…</span></p>
       </div>
       <ul id="connectors" class="connectors"></ul>
