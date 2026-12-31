@@ -487,14 +487,86 @@ document.querySelectorAll('.reveal').forEach((el) => {
     buildTile(Math.ceil(innerWidth / CELL_W) + 1);
     draw();
   }
-  function draw() {
+  /* Click ripple: a quiet decrypt wave in the wall itself. Purely
+     decorative, drawn on this background canvas behind all content,
+     so buttons, links, inputs and chat never feel it. */
+  const ripples = [];
+  let rafId = 0;
+  function drawRipples(now) {
+    if (!ripples.length) return;
+    const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
+    ctx.font = '13px Sometype, ui-monospace, monospace';
+    ctx.textBaseline = 'top';
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      const age = now - rp.t0;
+      const life = reducedMotion ? 360 : 950;
+      if (age > life) { ripples.splice(i, 1); continue; }
+      const k = age / life;
+      const ease = 1 - Math.pow(1 - k, 3);
+      const radius = reducedMotion ? 34 : 24 + ease * 190;
+      const fade = Math.sin(Math.min(1, k) * Math.PI); // in, then out
+      // Glyphs near the wavefront flare lime/amber, then settle back.
+      const c0 = Math.max(0, Math.floor((rp.x - radius - CELL_W) / CELL_W));
+      const c1 = Math.min(Math.ceil(innerWidth / CELL_W), Math.ceil((rp.x + radius + CELL_W) / CELL_W));
+      const r0 = Math.max(0, Math.floor((rp.y - radius - CELL_H) / CELL_H));
+      const r1 = Math.min(Math.ceil(innerHeight / CELL_H), Math.ceil((rp.y + radius + CELL_H) / CELL_H));
+      const bucket = Math.floor(age / 70);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const gx = c * CELL_W + CELL_W / 2, gy = r * CELL_H + CELL_H / 2;
+          const d = Math.hypot(gx - rp.x, gy - rp.y);
+          const band = Math.abs(d - radius);
+          if (band > 30) continue;
+          const strength = (1 - band / 30) * fade;
+          if (strength < 0.04) continue;
+          const h = hash(c + bucket * 131, r + Math.floor(off / CELL_H));
+          ctx.fillStyle = (h >> 5) % 4 === 0
+            ? `rgba(255,176,46,${0.75 * strength})`
+            : `rgba(166,255,62,${0.8 * strength})`;
+          ctx.fillText(GLYPHS[h % GLYPHS.length], c * CELL_W + 2, r * CELL_H + 2);
+          if (h % 23 === 0) ctx.fillRect(c * CELL_W + 5, r * CELL_H + 6, 5, 5);
+        }
+      }
+      // One hairline ring, barely there, to carry the wave.
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(166,255,62,${0.16 * fade})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  function draw(now) {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!tile.width) return;
     const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
     for (let y = -off; y < innerHeight; y += tile.height) {
       ctx.drawImage(tile, 0, y);
     }
+    drawRipples(now || performance.now());
   }
+  function animate() {
+    rafId = 0;
+    draw();
+    if (ripples.length && !reducedMotion) rafId = requestAnimationFrame(animate);
+  }
+  function poke(x, y) {
+    ripples.push({ x, y, t0: performance.now() });
+    if (ripples.length > 6) ripples.shift();
+    if (reducedMotion) { // one soft, still ring, then gone
+      draw();
+      setTimeout(draw, 380);
+      return;
+    }
+    if (!rafId) rafId = requestAnimationFrame(animate);
+  }
+  addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const el = e.target;
+    if (el && el.closest && el.closest(
+      'a,button,input,textarea,select,label,summary,details,[contenteditable]')) return;
+    poke(e.clientX, e.clientY);
+  }, { passive: true });
   if (!reducedMotion) {
     let ticking = false;
     addEventListener('scroll', () => {
