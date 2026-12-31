@@ -340,8 +340,8 @@ async function httpTests() {
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
       assert((appJs.match(/pointermove/g) || []).length === 1); // gentle orb tilt only
       const css2 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-      assert(/backdrop-filter:blur\(24px\) saturate\(1\.8\)/.test(css2)); // liquid glass, strong blur
-      assert(/--liquid:/.test(css2) && /rgba\(166,255,62,\.075\)/.test(css2)); // translucent gradient, glyphs show through blurred
+      assert(/backdrop-filter:blur\(24px\) saturate\(1\.05\)/.test(css2)); // clear liquid glass, strong blur, no green saturation
+      assert(/--liquid:/.test(css2) && /rgba\(200,200,200,\.05\)/.test(css2) && !/--liquid:[^;]*rgba\(23,92,58/.test(css2)); // neutral clear gradient, glyphs show through blurred
       assert((css2.match(/backdrop-filter:blur\(16px\)/g) || []).length >= 4); // chips/buttons/inputs same liquid glass
     });
     check('parallax layers and hero orb in dedicated space', () => {
@@ -359,7 +359,7 @@ async function httpTests() {
     });
     check('liquid glass everywhere: feathered, inner shadow, micro-ripple', () => {
       const css4 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-      assert(/Liquid glass everywhere/.test(css4) && /backdrop-filter:blur\(24px\) saturate\(1\.8\)/.test(css4));
+      assert(/Liquid glass everywhere/.test(css4) && /backdrop-filter:blur\(24px\) saturate\(1\.05\)/.test(css4));
       assert(/border:1px solid rgba\(255,255,255,\.16\)/.test(css4) && /border-radius:28px/.test(css4)); // feathered edge, soft rounded
       assert(/--liquid-edge:inset 0 1px 1px/.test(css4) && /inset 0 -18px 30px/.test(css4)); // inner highlight + soft inner shadow
       assert(/\.leak:hover::before/.test(css4) && /transform:scale\(1\.012\)/.test(css4)); // hover micro-ripple
