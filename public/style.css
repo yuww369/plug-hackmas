@@ -449,3 +449,104 @@ html,body{overflow-x:clip}
 
 /* Decrypt scramble runs on headings only; keep the box calm while decoding. */
 .decrypting{overflow-wrap:normal;word-break:normal}
+
+/* Squbit layout language, PLUG palette: ciphertext wall, decrypted bars,
+   huge pixel headings, flat square blocks, generous section rhythm.
+   Structure/feel only — no Squbit assets, text, or identity. */
+:root{--pad:max(24px,calc(50vw - 620px))}
+body{font-size:1.0625rem;line-height:1.8;overflow-x:clip}
+p{max-width:66ch}
+.bar{padding:.16em .45em}
+.bar.pink{background:var(--pink)} .bar.cyan{background:var(--cyan)}
+/* No app chrome: wordmark floats over the field like a stage mark. */
+.nav{position:absolute;inset:0 0 auto;background:none;border:0;height:auto;padding:26px var(--pad)}
+.nav-links{display:none}
+.nav-actions{margin-left:auto}
+.nav-actions .pill{background:var(--seal);color:#fff;box-shadow:none;min-height:44px}
+.nav-actions .pill:hover{background:var(--seal-hi)}
+/* Hero as stage: full viewport, intro low-left, dashboard as the object. */
+.hero{min-height:100svh;display:flex;align-items:center;padding:120px var(--pad) 80px}
+.hero-glow{display:none}
+.hero-inner{max-width:none;width:100%;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(40px,6vw,88px);align-items:end}
+.hero h1{font-size:clamp(4.2rem,9.5vw,8.5rem);line-height:.9;text-wrap:balance}
+.hero h1 em{color:var(--pink);text-shadow:none}
+.hero-sub{font-size:clamp(1.15rem,1.7vw,1.45rem);line-height:1.8;max-width:46ch}
+.eyebrow{background:var(--seal);color:#eef3dc;padding:.16em .45em;text-transform:none;letter-spacing:0;font-size:1rem}
+.guide{grid-template-columns:1fr;gap:6px;max-width:34rem}
+.guide li{background:none;border:0;padding:0;gap:6px}
+.guide li b{width:8.2rem;height:auto;background:var(--seal);color:var(--code);font-family:var(--font);font-size:1rem;padding:.45rem .8rem;justify-content:flex-start}
+.guide li span{flex:1;background:var(--open);color:var(--ink);font-weight:700;padding:.45rem .8rem}
+.guide li.active{box-shadow:none}.guide li.active b{background:var(--pink);color:var(--ink)}
+.guide li.done b{background:var(--cyan);color:var(--ink)}
+.hero-cta{gap:12px;margin-top:1.8rem}
+.source-line{background:none;padding:0;color:var(--code)}
+/* Flat square buttons, colour flip on hover, no lift/shadow. */
+.pill{box-shadow:none!important;min-height:0;padding:1.05rem 1.3rem;font-size:1.0625rem}
+.pill:hover:not(:disabled),.pill:active:not(:disabled){transform:none}
+.pill-primary,.pill-dark,.pill-cobalt{background:var(--pink);color:var(--ink)}
+.pill-primary:hover,.pill-dark:hover,.pill-cobalt:hover{background:var(--cyan)}
+.pill-soft,.pill-outline-dark,.pill-glass{background:var(--seal);color:#fff}
+.pill-soft:hover,.pill-outline-dark:hover,.pill-glass:hover{background:var(--seal-hi)}
+.pill-outline{background:var(--open);color:var(--ink)}
+.pill-outline:hover{background:var(--cyan)}
+/* Dashboard: flat seal block on the field. */
+.dash{background:var(--seal);border:0;box-shadow:none;padding:clamp(24px,3vw,40px)}
+.dash-chip{background:var(--pink)}
+/* Sections: squbit rhythm, no band fills. */
+.band{padding:clamp(80px,11vw,160px) var(--pad) 0;background:none}
+.band-dark::before{display:none}
+.page{max-width:none}
+.section-head{max-width:none;margin-bottom:clamp(40px,5vw,72px)}
+.section-head.center{text-align:left;margin-left:0}
+.center-sub{margin-left:0}
+.band h2{font-size:clamp(3.6rem,9.5vw,8.5rem);line-height:.9;margin-bottom:.28em;text-wrap:balance}
+.section-sub{font-size:clamp(1.15rem,1.7vw,1.45rem);line-height:1.8;max-width:46ch}
+.plain-sub{color:var(--open)}
+/* Steps as alternating rooms rows. */
+.steps{grid-template-columns:1fr;gap:clamp(40px,5vw,72px)}
+.steps li{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;background:none;border:0;box-shadow:none;padding:0}
+.steps li:hover{transform:none;box-shadow:none}
+.step-icon{width:100%;height:auto;aspect-ratio:12/5;background:var(--seal);box-shadow:none}
+.step-icon svg{width:72px;height:72px}
+.steps li:nth-child(even) .step-icon{order:2}
+.step-num{position:static;font-size:2rem;color:var(--code)}
+.steps h3{font-size:clamp(2.4rem,4vw,3.4rem);line-height:.9;margin:.1em 0 .2em}
+.steps p{font-size:1.0625rem;color:var(--open)}
+
+/* Leak cards: pale decrypted blocks, flat. */
+.leak,.panel,.empty-card{background:var(--open);border:0;box-shadow:none}
+.leak:hover{transform:none;box-shadow:none}
+.leak::before{width:10px}
+.chart-panel{background:var(--seal);border:0;box-shadow:none}
+.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,6vw,88px);align-items:end}
+.archive-box{background:var(--seal);border:0;box-shadow:none}
+input[type="text"],input[type="number"],textarea{border:0;background:var(--open)}
+input:focus,textarea:focus{box-shadow:none;outline:3px solid var(--cyan)}
+.chat-msg{border:0;box-shadow:none}
+.chat-msg.agent{background:var(--seal)} .chat-msg.user{background:var(--pink)}
+.chat-chip{border:0;background:var(--seal);color:#eef3dc;font-family:var(--display);font-size:1.25rem;padding:.5rem 1rem .6rem}
+.chat-chip:hover{background:var(--open);color:var(--ink)}
+/* Connectors as dl rows. */
+.connectors{grid-template-columns:1fr;gap:6px}
+.connectors li{display:grid;grid-template-columns:8.2rem minmax(0,1fr) auto;align-items:center;gap:6px;background:none;border:0;box-shadow:none;padding:0}
+.connectors li:hover{transform:none;box-shadow:none}
+.conn-icon{width:auto;height:100%;min-height:52px;background:var(--seal);box-shadow:none;margin:0}
+.connectors .name{background:var(--open);color:var(--ink);padding:.45rem .8rem;font-size:2rem}
+.connectors .role{background:var(--seal);color:#eef3dc;padding:.45rem .8rem}
+.status-pill{margin:0}
+.footer{padding:clamp(80px,11vw,160px) var(--pad) 40px;border:0}
+.footer-inner{max-width:none}
+.toast{box-shadow:none;border:0}
+@media(max-width:1100px){.hero{min-height:0;padding-top:110px}.hero-inner{grid-template-columns:1fr}.dash{max-width:640px}}
+@media(max-width:800px){
+  :root{--pad:20px}
+  .nav{padding:20px}
+  .hero{padding:100px 20px 0}
+  .band{padding:clamp(64px,14vw,96px) 20px 0}
+  .steps li,.split{grid-template-columns:minmax(0,1fr);gap:18px}
+  .steps li:nth-child(even) .step-icon{order:0}
+  .connectors li{grid-template-columns:minmax(0,1fr) auto}
+  .conn-icon{display:none}
+  .guide li b{width:3.2rem}
+  .footer{padding:80px 20px 40px}
+}

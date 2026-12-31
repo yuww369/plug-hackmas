@@ -40,3 +40,12 @@ the earlier Revolut-inspired layout (VoltAgent/awesome-design-md,
 - `prefers-reduced-motion` disables scramble, count-up, reveal, and
   transitions. Focus ring is 3px cyan. Touch targets ≥44px.
 - Full English, author yuww369. Connector status stays honest DEMO/LIVE.
+
+## 2026-12-31 — layout brought closer to the reference, PLUG palette kept
+Hero as a full-viewport stage with floating wordmark (no app nav bar),
+sections on the reference rhythm (clamp(80px,11vw,160px) top padding,
+--pad content gutter), h2 at clamp(3.6rem,9.5vw,8.5rem), steps as
+alternating rooms rows, guide/connectors as dt/dd-style bars, flat square
+buttons flipping lime→amber on hover, no card borders or offset shadows.
+Palette stays PLUG: deep forest #071a12, panel green, electric lime
+#a6ff3e, amber #ffb02e, cream. No Squbit assets, text, or identity.
