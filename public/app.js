@@ -535,6 +535,7 @@ function chatChips(list) {
 async function sendChat(text) {
   const q = String(text || '').trim();
   if (!q) return;
+  if ($('chatInput')) $('chatInput').value = '';
   chatAdd(q, 'user');
   const thinking = chatAdd('Checking your leaks…', 'agent');
   try {

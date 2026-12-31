@@ -579,7 +579,7 @@ function agentChat(text) {
   }
   if (/biggest|worst|largest|top leak/.test(q)) {
     return reply(a.biggest
-      ? `Your biggest open leak is ${a.biggest.title}: ${usd(a.biggest.monthly)} a month, ${usd(a.biggest.yearly)} a year. Evidence: ${a.biggest.evidence.split('\n')[0]}. Say "plug next" and I prepare the approval.`
+      ? `Your biggest open leak is ${a.biggest.title}: ${usd(a.biggest.monthly)} a month, ${usd(a.biggest.yearly)} a year. Evidence: ${a.biggest.evidence.split('\n')[0].replace(/\.+$/, '')}. Say "plug next" and I prepare the approval.`
       : 'No open leaks right now. Everything found is already decided.');
   }
   if (/how much|total|leaking|leak.*(month|year)/.test(q)) {
@@ -845,7 +845,28 @@ async function handle(req, res, p) {
     }
     if (p === '/style.css') return staticFile(path.join(PUBLIC, 'style.css'), 'text/css');
     if (p === '/app.js') return staticFile(path.join(PUBLIC, 'app.js'), 'text/javascript');
-    if (p === '/demo-video.mp4') return staticFile(path.join(PUBLIC, 'demo-video.mp4'), 'video/mp4');
+    if (p === '/demo-video.mp4') {
+      // Range support so browsers can actually play/seek the demo video.
+      const file = path.join(PUBLIC, 'demo-video.mp4');
+      let size; try { size = fs.statSync(file).size; } catch (_) { return send(res, 404, { error: 'not found' }); }
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (range && (range[1] || range[2])) {
+        let start = range[1] ? parseInt(range[1], 10) : Math.max(0, size - parseInt(range[2], 10));
+        let end = range[1] && range[2] ? Math.min(parseInt(range[2], 10), size - 1) : size - 1;
+        if (start > end || start >= size) {
+          res.writeHead(416, { 'Content-Range': 'bytes */' + size, ...SECURITY_HEADERS }); return res.end();
+        }
+        res.writeHead(206, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+          'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+          'Content-Length': end - start + 1, ...SECURITY_HEADERS });
+        if (req.method === 'HEAD') return res.end();
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+        'Content-Length': size, ...SECURITY_HEADERS });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file).pipe(res);
+    }
     if (FONT_FILES[p]) {
       // Fonts never change under the same name: cache hard, saves a round
       // trip on every visit (HTML/CSS/JS stay no-store so reskins land).
