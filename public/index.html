@@ -64,23 +64,20 @@
     <p class="tag">How it works</p>
     <h2 id="how-title">Three steps.</h2>
     <ol class="steps">
-      <li class="step-card reveal">
-        <p class="step-num">01</p><p class="step-value">23:00</p>
-        <h3>PLUG checks nightly</h3>
-        <p class="body-copy">Every night, PLUG re-reads your transactions and flags what changed.</p>
-        <p class="step-foot">Nightly patrol</p>
+      <li class="reveal">
+        <div class="step-visual" aria-hidden="true"><p class="step-num">01</p><span>23:00</span><i>//// nightly ////</i></div>
+        <div><h3>PLUG checks nightly</h3>
+        <p class="body-copy">Every night, PLUG re-reads your transactions and flags what changed.</p></div>
       </li>
-      <li class="step-card reveal">
-        <p class="step-num">02</p><p class="step-value alt">$65.00</p>
-        <h3>You see the proof</h3>
-        <p class="body-copy">Exact charges, monthly cost, and a ready message. No vague warnings.</p>
-        <p class="step-foot">Proof, not vibes</p>
+      <li class="reveal">
+        <div class="step-visual alt" aria-hidden="true"><p class="step-num">02</p><span>$65.00</span><i>proof, not vibes</i></div>
+        <div><h3>You see the proof</h3>
+        <p class="body-copy">Exact charges, monthly cost, and a ready message. No vague warnings.</p></div>
       </li>
-      <li class="step-card reveal">
-        <p class="step-num">03</p><p class="step-value">yes / no</p>
-        <h3>You decide</h3>
-        <p class="body-copy">Approve and it counts as saved. Reject it and PLUG will not mention it again.</p>
-        <p class="step-foot">Nothing moves alone</p>
+      <li class="reveal">
+        <div class="step-visual" aria-hidden="true"><p class="step-num">03</p><span>yes / no</span><i>nothing moves alone</i></div>
+        <div><h3>You decide</h3>
+        <p class="body-copy">Approve and it counts as saved. Reject it and PLUG will not mention it again.</p></div>
       </li>
     </ol>
   </section>
@@ -99,24 +96,19 @@
     <div class="chart-wrap reveal">
       <p class="chart-legend"><span class="lg-asis">if nothing changes</span>
         <span class="lg-plugged">if you plug the leaks</span><span class="lg-payday">payday</span></p>
-      <canvas id="chart" height="220" role="img" aria-label="Projected balance to payday, as-is versus leaks plugged"></canvas>
+      <canvas id="chart" height="280" role="img" aria-label="Projected balance to payday, as-is versus leaks plugged"></canvas>
       <div class="fact-row" id="forecastFacts"></div>
     </div>
   </section>
 
   <section class="band split" id="briefing-section" aria-labelledby="briefing-title">
-    <div class="split-copy reveal">
+    <div class="reveal">
       <p class="tag">Night patrol</p>
       <h2 id="briefing-title">Wake up to a briefing, not a surprise</h2>
       <div class="cta">
         <button id="speakBtn" class="btn btn-main">Listen to briefing</button>
       </div>
       <p class="hint" id="voiceHint"></p>
-      <ul class="side-notes">
-        <li><b>23:00 UTC</b><span>Patrol runs nightly</span></li>
-        <li><b>Morning</b><span>Briefing ready when you wake</span></li>
-        <li><b>Your call</b><span>Nothing is plugged without approval</span></li>
-      </ul>
     </div>
     <div class="flat reveal">
       <p class="flat-head"><span>morning briefing</span><span class="live-tag">patrol ready</span></p>
@@ -135,16 +127,11 @@
   </section>
 
   <section class="band split" id="agent-section" aria-labelledby="agent-title">
-    <div class="split-copy reveal">
+    <div class="reveal">
       <p class="tag">Talk to PLUG</p>
       <h2 id="agent-title">An agent that answers from your data</h2>
       <p class="plain-sub">Ask in plain words. PLUG answers from your data and prepares the approval — nothing moves until you say yes.</p>
       <p class="hint" id="agentLabel">No LLM guessing.</p>
-      <ul class="side-notes">
-        <li><b>Your data</b><span>Answers use your actual leaks</span></li>
-        <li><b>Prepared</b><span>Approvals are drafted in chat</span></li>
-        <li><b>Remembered</b><span>Rejected leaks stay rejected</span></li>
-      </ul>
     </div>
     <div class="flat reveal">
       <p class="flat-head"><span>PLUG agent</span><span class="live-tag">on patrol</span></p>
@@ -163,15 +150,10 @@
   </section>
 
   <section class="band split" id="add" aria-labelledby="add-title">
-    <div class="split-copy reveal">
+    <div class="reveal">
       <p class="tag">Your money, your data</p>
       <h2 id="add-title">Bring your own transactions</h2>
       <p class="plain-sub">No bank login. Paste your transactions here.</p>
-      <ul class="side-notes">
-        <li><b>No connection</b><span>No bank or wallet access</span></li>
-        <li><b>Two ways in</b><span>Paste transactions or add a receipt</span></li>
-        <li><b>Your approval</b><span>Archiving asks before it saves</span></li>
-      </ul>
     </div>
     <div class="flat reveal">
       <label for="ingest">Paste transactions <span>date, name, amount, category</span></label>
@@ -185,9 +167,9 @@
       </div>
       <label for="receiptFile">Receipt photo</label>
       <div class="file-row">
-        <label class="btn btn-alt file-btn" for="receiptFile">Choose receipt photo</label>
+        <label class="btn btn-alt" for="receiptFile">Choose receipt photo</label>
         <span class="file-name" id="receiptFileName">No file chosen</span>
-        <input class="file-input-hidden" id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose receipt photo">
+        <input id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp">
       </div>
       <div class="joined">
         <input id="receiptMerchant" type="text" maxlength="120" placeholder="Merchant" aria-label="Receipt merchant">
@@ -208,19 +190,12 @@
     </div>
   </section>
 
-  <section class="band split" id="proof" aria-labelledby="proof-title">
-    <div class="split-copy reveal">
-      <p class="tag">Connected services</p>
-      <h2 id="proof-title">Helpful services, keys kept outside</h2>
-      <p class="section-note">Memory, voice, and archive. LIVE = working now.</p>
-      <p class="section-note" id="zeroKey">Checking connector status…</p>
-      <ul class="side-notes">
-        <li><b>Outside</b><span>API keys never enter the Sprite</span></li>
-        <li><b>Gateway</b><span>PLUG calls each service through Fly.io</span></li>
-        <li><b>Honest status</b><span>Only live services are shown</span></li>
-      </ul>
-    </div>
-    <ul id="connectors" class="connectors reveal"></ul>
+  <section class="band" id="proof" aria-labelledby="proof-title">
+    <p class="tag">Connected services</p>
+    <h2 id="proof-title">Helpful services, keys kept outside</h2>
+    <p class="section-note">Memory, voice, and archive. LIVE = working now.</p>
+    <p class="section-note" id="zeroKey">Checking connector status…</p>
+    <ul id="connectors" class="connectors"></ul>
   </section>
 </main>
 
