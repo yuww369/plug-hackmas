@@ -487,136 +487,47 @@ document.querySelectorAll('.reveal').forEach((el) => {
     buildTile(Math.ceil(innerWidth / CELL_W) + 1);
     draw();
   }
-  /* Click ripple: a quiet decrypt wave in the wall itself. Purely
-     decorative, drawn on this background canvas behind all content,
-     so buttons, links, inputs and chat never feel it. */
-  const ripples = [];
+  /* Cursor light: a very faint radial brightening of the glyph wall
+     around the pointer, like a soft lamp held over ciphertext. No ring,
+     no dot, no click effect, no trail. Radius 130px, a plateau of
+     alpha 0.08 out to ~58%, then a feathered fade to nothing, so the
+     glyphs near the cursor read slightly brighter and nothing else
+     changes. Mouse/pen only; touch never triggers it. */
+  let cursor = null; // {x, y} in viewport coords, null when pointer is away
   let rafId = 0;
-  const smooth = (a, b, x) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
-  function drawRipples(now) {
-    if (!ripples.length) return;
-    const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
-    ctx.font = '13px Sometype, ui-monospace, monospace';
-    ctx.textBaseline = 'top';
-    for (let i = ripples.length - 1; i >= 0; i--) {
-      const rp = ripples[i];
-      const age = now - rp.t0;
-      const life = reducedMotion ? 420 : 1400;
-      if (age > life) { ripples.splice(i, 1); continue; }
-      const k = age / life;
-      if (reducedMotion) {
-        // One soft breath of light, no travelling wave.
-        const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, 90);
-        const a = 0.10 * Math.sin(k * Math.PI);
-        glow.addColorStop(0, `rgba(166,255,62,${a})`);
-        glow.addColorStop(1, 'rgba(166,255,62,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(rp.x - 90, rp.y - 90, 180, 180);
-        continue;
-      }
-      // Envelope rises gently, holds, then dissolves — never a hard cut.
-      const env = smooth(0, 0.06, k) * (1 - smooth(0.68, 1, k));
-      if (env <= 0.003) continue;
-      // Wavefront decelerates as it spreads, like light through water.
-      const radius = 24 + 470 * (1 - Math.pow(1 - k, 3));
-      const sigma = 72 + 88 * k; // wide bright band, softens as it travels
-      // Faint core glow under the wave, falling off smoothly.
-      const glowR = radius * 0.9;
-      const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, glowR);
-      glow.addColorStop(0, `rgba(166,255,62,${0.30 * env})`);
-      glow.addColorStop(0.5, `rgba(166,255,62,${0.16 * env})`);
-      glow.addColorStop(0.82, `rgba(255,176,46,${0.08 * env})`);
-      glow.addColorStop(1, 'rgba(166,255,62,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(rp.x - glowR, rp.y - glowR, glowR * 2, glowR * 2);
-      // The wall's own glyphs light up as the front passes — same
-      // characters, same cells, just brighter — then settle back.
-      const reach = radius + sigma * 2.4;
-      const c0 = Math.max(0, Math.floor((rp.x - reach) / CELL_W));
-      const c1 = Math.min(Math.ceil(innerWidth / CELL_W), Math.ceil((rp.x + reach) / CELL_W));
-      const r0 = Math.max(0, Math.floor((rp.y - reach) / CELL_H));
-      const r1 = Math.min(Math.ceil(innerHeight / CELL_H), Math.ceil((rp.y + reach) / CELL_H));
-      for (let r = r0; r <= r1; r++) {
-        // Row in tile space, so we brighten the glyph actually drawn there.
-        const tr = ((Math.round((r * CELL_H + off) / CELL_H) % TILE_ROWS) + TILE_ROWS) % TILE_ROWS;
-        for (let c = c0; c <= c1; c++) {
-          const gx = c * CELL_W + CELL_W / 2, gy = r * CELL_H + CELL_H / 2;
-          const d = Math.hypot(gx - rp.x, gy - rp.y);
-          const band = d - radius;
-          // Bright front, a softer echo behind it, and a lit wake inside.
-          let strength = Math.exp(-(band * band) / (2 * sigma * sigma));
-          const echo = d - radius * 0.58;
-          strength += 0.55 * Math.exp(-(echo * echo) / (2 * sigma * sigma));
-          if (d < radius) strength += 0.42 * Math.exp(-d / (radius * 0.6));
-          strength *= env * 1.45;
-          if (strength < 0.015) continue;
-          const h = hash(c, tr);
-          if (h % 149 === 0) { // pixel bit in the wall catches the light
-            ctx.fillStyle = `rgba(255,214,120,${Math.min(1, strength)})`;
-            ctx.fillRect(c * CELL_W + 5, r * CELL_H + 6, 5, 5);
-            continue;
-          }
-          const warm = (h >> 5) % 9 === 0; // a few amber glyphs, mostly lime
-          const a = Math.min(1, strength);
-          // Near the front glyphs briefly re-decrypt into other characters.
-          const tick = Math.floor(age / 70);
-          const ch = strength > 0.55
-            ? GLYPHS[(h + tick * 31) % GLYPHS.length]
-            : GLYPHS[h % GLYPHS.length];
-          ctx.fillStyle = warm
-            ? `rgba(255,176,46,${0.55 * a})` : `rgba(166,255,62,${0.55 * a})`;
-          ctx.fillText(ch, c * CELL_W + 1, r * CELL_H + 2);
-          ctx.fillText(ch, c * CELL_W + 3, r * CELL_H + 2);
-          ctx.fillStyle = warm
-            ? `rgba(255,214,130,${a})` : `rgba(220,255,170,${a})`;
-          ctx.fillText(ch, c * CELL_W + 2, r * CELL_H + 2);
-        }
-      }
-      // Soft luminous rim riding the front, dissolving as it spreads.
-      ctx.beginPath();
-      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(196,255,128,${0.55 * env * (1 - k * 0.55)})`;
-      ctx.lineWidth = 4;
-      ctx.shadowColor = 'rgba(166,255,62,.95)';
-      ctx.shadowBlur = 30 * env;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
+  function drawCursorLight() {
+    if (!cursor) return;
+    const R = 130;
+    const glow = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, R);
+    glow.addColorStop(0, 'rgba(190,255,140,0.08)');
+    glow.addColorStop(0.58, 'rgba(190,255,140,0.08)');
+    glow.addColorStop(1, 'rgba(190,255,140,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cursor.x - R, cursor.y - R, R * 2, R * 2);
   }
-  function draw(now) {
+  function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!tile.width) return;
     const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
     for (let y = -off; y < innerHeight; y += tile.height) {
       ctx.drawImage(tile, 0, y);
     }
-    drawRipples(now || performance.now());
+    drawCursorLight();
   }
-  function animate() {
-    rafId = 0;
-    draw();
-    if (ripples.length && !reducedMotion) rafId = requestAnimationFrame(animate);
+  function scheduleDraw() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
   }
-  function poke(x, y) {
-    ripples.push({ x, y, t0: performance.now() });
-    if (ripples.length > 4) ripples.shift();
-    if (reducedMotion) { // one soft, still ring, then gone
-      draw();
-      setTimeout(draw, 460);
-      return;
-    }
-    if (!rafId) rafId = requestAnimationFrame(animate);
-  }
-  addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    const el = e.target;
-    if (el && el.closest && el.closest(
-      'a,button,input,textarea,select,label,summary,details,[contenteditable]')) return;
-    poke(e.clientX, e.clientY);
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    cursor = { x: e.clientX, y: e.clientY };
+    scheduleDraw();
   }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => {
+    cursor = null;
+    scheduleDraw();
+  }, { passive: true });
+  addEventListener('blur', () => { cursor = null; scheduleDraw(); });
   if (!reducedMotion) {
     let ticking = false;
     addEventListener('scroll', () => {

@@ -335,6 +335,13 @@ async function httpTests() {
       assert(/aria-label/.test(appJs) && /easeOutCubic|Math\.pow\(1 - k, 3\)/.test(appJs));
       assert(/dataset\.decrypted/.test(appJs)); // runs once, not every scroll
     });
+    check('background is a faint cursor light, no click wave', () => {
+      assert(/drawCursorLight/.test(appJs) && /const R = 130/.test(appJs));
+      assert(/rgba\(190,255,140,0\.08\)/.test(appJs) &&
+        /addColorStop\(0\.58/.test(appJs));
+      assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
+      assert(/pointerType === 'touch'/.test(appJs)); // touch never triggers
+    });
     check('leak cards use plain labels', () =>
       assert(/You lose/.test(appJs) && /card-label">Proof</.test(appJs) &&
         /card-label">Fix</.test(appJs) && /needs your OK/.test(appJs) &&
