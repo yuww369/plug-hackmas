@@ -445,3 +445,6 @@ html,body{overflow-x:clip}
   .badge{font-size:13px}
   .cat-row{grid-template-columns:64px minmax(0,1fr) 58px}
 }
+
+/* Decrypt scramble runs on headings only; keep the box calm while decoding. */
+.decrypting{overflow-wrap:normal;word-break:normal}

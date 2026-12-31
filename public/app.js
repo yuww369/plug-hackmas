@@ -503,36 +503,74 @@ document.querySelectorAll('.reveal').forEach((el) => {
   build();
 })();
 
-/* Decrypt reveal: headings scramble through glyphs, then settle readable. */
+/* Decrypt scramble — text only, never diagrams or data.
+   Applied solely to section headings (.band h2, .steps h3). Charts, gauges,
+   bars, progress and every number render stable and readable at all times;
+   nothing a user must read to decide ever scrambles.
+   Craft rules: same-case letters/digits only (no symbol soup), spaces and
+   punctuation untouched, left-to-right settle with ease-out, glyph refresh
+   throttled so it reads as decoding rather than flicker, duration scaled to
+   text length, runs exactly once per heading, reduced-motion gets the final
+   text immediately, and the final text is exposed via aria-label throughout. */
 (function decrypt() {
-  if (reducedMotion) return;
-  const GLYPHS = '$#@%&*+=?0123456789';
+  if (reducedMotion || !('IntersectionObserver' in window)) return;
+  const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const DIGIT = '0123456789';
+  const glyphFor = (ch) => {
+    const set = ch >= 'A' && ch <= 'Z' ? UPPER
+      : ch >= 'a' && ch <= 'z' ? LOWER
+      : ch >= '0' && ch <= '9' ? DIGIT : null;
+    return set ? set[(Math.random() * set.length) | 0] : ch;
+  };
   const targets = document.querySelectorAll('.band h2, .steps h3');
   const io = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     const el = e.target;
+    if (el.dataset.decrypted) return;
+    el.dataset.decrypted = '1';
     const nodes = [];
     (function walk(n) { n.childNodes.forEach((c) => {
       if (c.nodeType === 3) nodes.push({ node: c, final: c.textContent });
       else if (c.nodeType === 1 && c.tagName !== 'BR') walk(c);
     }); })(el);
-    const total = nodes.reduce((sum, n) => sum + n.final.length, 0) || 1;
-    const t0 = performance.now(), dur = 650;
+    const total = nodes.reduce((sum, n) => sum + n.final.length, 0);
+    if (!total) return;
+    const finalText = nodes.map((n) => n.final).join(' ').replace(/\s+/g, ' ').trim();
+    if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', finalText);
+    // Lock the box so decoding glyphs can never shift layout or rewrap lines.
+    el.style.minHeight = el.offsetHeight + 'px';
+    el.classList.add('decrypting');
+    const dur = Math.max(600, Math.min(900, 420 + total * 14));
+    let raf = 0, lastGlyphAt = 0, glyphs = null;
+    const settle = () => {
+      cancelAnimationFrame(raf);
+      nodes.forEach(({ node, final }) => { node.textContent = final; });
+      el.classList.remove('decrypting');
+      el.style.minHeight = '';
+    };
     const step = (now) => {
+      if (!el.isConnected) { cancelAnimationFrame(raf); return; }
       const k = Math.min(1, (now - t0) / dur);
-      let budget = Math.floor(total * k);
-      nodes.forEach(({ node, final }) => {
+      const eased = 1 - Math.pow(1 - k, 3); // easeOutCubic: fast start, gentle lock-in
+      const settledTotal = Math.floor(total * eased);
+      // Refresh unsettled glyphs at most every 34ms — decoding, not flicker.
+      if (!glyphs || now - lastGlyphAt >= 34) {
+        lastGlyphAt = now;
+        glyphs = nodes.map(({ final }) => [...final].map(glyphFor).join(''));
+      }
+      let budget = settledTotal;
+      nodes.forEach(({ node, final }, i) => {
         const settled = Math.max(0, Math.min(final.length, budget));
         budget -= final.length;
-        node.textContent = final.slice(0, settled) + [...final.slice(settled)]
-          .map((ch) => (ch === ' ' ? ch
-            : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join('');
+        node.textContent = final.slice(0, settled) + glyphs[i].slice(settled);
       });
-      if (k < 1) requestAnimationFrame(step);
-      else nodes.forEach(({ node, final }) => { node.textContent = final; });
+      if (k < 1) raf = requestAnimationFrame(step);
+      else settle();
     };
-    requestAnimationFrame(step);
+    const t0 = performance.now();
+    raf = requestAnimationFrame(step);
   }), { threshold: 0.4 });
   targets.forEach((t) => io.observe(t));
 })();

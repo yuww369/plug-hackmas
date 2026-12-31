@@ -303,6 +303,15 @@ async function httpTests() {
         /Paste format example/.test(home2) &&
         /Connector means a connected service/.test(home2)));
     const appJs = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
+    check('decrypt scramble is text-only, never diagrams or data', () => {
+      const sel = appJs.match(/querySelectorAll\('([^']+)'\)[^;]*decrypt|decrypt[\s\S]*?querySelectorAll\('([^']+)'\)/);
+      assert(/\.band h2, \.steps h3/.test(appJs));
+      const targetsLine = appJs.split('\n').find((l) => l.includes('const targets'));
+      assert(targetsLine && !/cashflow|gauge|cat|progress|Num|chart/i.test(targetsLine));
+      assert(/prefers-reduced-motion|reducedMotion/.test(appJs));
+      assert(/aria-label/.test(appJs) && /easeOutCubic|Math\.pow\(1 - k, 3\)/.test(appJs));
+      assert(/dataset\.decrypted/.test(appJs)); // runs once, not every scroll
+    });
     check('leak cards use plain labels', () =>
       assert(/You lose/.test(appJs) && /Proof — why PLUG flagged this/.test(appJs) &&
         /What to do/.test(appJs) && /never nags again/.test(appJs) &&
