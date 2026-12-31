@@ -66,20 +66,20 @@
     <h2 id="how-title">Three steps.</h2>
     <ol class="steps">
       <li class="reveal">
-        <div class="step-visual" aria-hidden="true"><span>23:00</span><i>//// nightly ////</i></div>
-        <div><p class="step-num">01</p><h3>PLUG checks nightly</h3>
+        <div class="step-visual" aria-hidden="true"><p class="step-num">01</p><span>23:00</span><i>//// nightly ////</i></div>
+        <div><h3>PLUG checks nightly</h3>
         <p class="strips"><span class="strip">Every night PLUG re-reads your transactions</span><br>
           <span class="strip">and flags what changed.</span></p></div>
       </li>
       <li class="reveal">
-        <div class="step-visual alt" aria-hidden="true"><span>$65.00</span><i>proof, not vibes</i></div>
-        <div><p class="step-num">02</p><h3>You see the proof</h3>
+        <div class="step-visual alt" aria-hidden="true"><p class="step-num">02</p><span>$65.00</span><i>proof, not vibes</i></div>
+        <div><h3>You see the proof</h3>
         <p class="strips"><span class="strip">Exact charges, monthly cost, ready message.</span><br>
           <span class="strip amber">No vague warnings.</span></p></div>
       </li>
       <li class="reveal">
-        <div class="step-visual" aria-hidden="true"><span>yes / no</span><i>nothing moves alone</i></div>
-        <div><p class="step-num">03</p><h3>You decide</h3>
+        <div class="step-visual" aria-hidden="true"><p class="step-num">03</p><span>yes / no</span><i>nothing moves alone</i></div>
+        <div><h3>You decide</h3>
         <p class="strips"><span class="strip">Approve counts it saved. Reject and PLUG</span><br>
           <span class="strip">never mentions it again.</span></p></div>
       </li>
@@ -158,21 +158,13 @@
       <p class="tag">Your money, your data</p>
       <h2 id="add-title">Bring your own<br>transactions</h2>
       <p class="strips"><span class="strip">No bank login. Paste it here.</span></p>
-      <div class="archive">
-        <p class="tag">Archive</p>
-        <div class="cta">
-          <button id="archiveBtn" class="btn btn-alt">Approve &amp; archive report</button>
-          <a class="btn btn-pale" href="/api/report" target="_blank" rel="noopener">View report</a>
-        </div>
-        <p class="hint" id="archiveHint" aria-live="polite"></p>
-      </div>
     </div>
     <div class="flat reveal">
       <label for="ingest">Paste transactions <span>date, name, amount, category</span></label>
       <p class="paste-example"><code>2026-12-01,Salary,3200,income</code><br>
         <code>2026-12-03,StreamFlix,-15.49,streaming</code> <span>Out = minus.</span></p>
-      <textarea id="ingest" rows="5" maxlength="2000000" spellcheck="false"
-        placeholder="2026-12-01,Salary,3200,income&#10;2026-12-03,StreamFlix,-15.49,streaming,watched weekly"></textarea>
+      <textarea id="ingest" rows="4" maxlength="2000000" spellcheck="false"
+        placeholder="Paste one transaction per line…"></textarea>
       <div class="cta">
         <button id="ingestBtn" class="btn btn-main">Check my transactions</button>
         <span class="hint dark" id="ingestHint" aria-live="polite"></span>
@@ -190,6 +182,14 @@
       <div class="cta">
         <button id="receiptBtn" class="btn btn-alt">Add receipt</button>
         <span class="hint dark" id="receiptHint" aria-live="polite"></span>
+      </div>
+      <div class="archive">
+        <p class="tag">Archive</p>
+        <div class="cta">
+          <button id="archiveBtn" class="btn btn-alt">Approve &amp; archive report</button>
+          <a class="btn btn-pale" href="/api/report" target="_blank" rel="noopener">View report</a>
+        </div>
+        <p class="hint" id="archiveHint" aria-live="polite"></p>
       </div>
     </div>
   </section>

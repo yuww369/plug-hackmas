@@ -242,17 +242,19 @@ function drawChart(series) {
   const vals = series.flatMap((s) => [s.balance, s.plugged, 0]);
   const min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max - min) * 0.12 || 10;
-  const x = (i) => 72 + (w - 86) * (i / Math.max(1, series.length - 1));
+  const plotRight = Math.max(160, w - 118);
+  const x = (i) => 72 + (plotRight - 72) * (i / Math.max(1, series.length - 1));
   const y = (v) => 14 + (h - 44) * (1 - (v - min + pad) / (max - min + pad * 2));
   ctx.strokeStyle = 'rgba(143,227,136,.4)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(w - 14, y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(plotRight, y(0)); ctx.stroke();
   ctx.fillStyle = '#f3ecd9'; ctx.font = '700 13px Sometype, monospace';
   ctx.fillText(fmt(max), 2, y(max) + 4);
   ctx.fillText(fmt(min), 2, y(min) + 4);
-  const line = (key, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+  const line = (key, color, width, dash) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width || 2.5;
+    ctx.setLineDash(dash || []); ctx.beginPath();
     series.forEach((s, i) => { const px = x(i), py = y(s[key]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
-    ctx.stroke();
+    ctx.stroke(); ctx.setLineDash([]);
   };
   // area fill under the plugged line
   const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -263,14 +265,20 @@ function drawChart(series) {
   series.forEach((s, i) => { const px = x(i), py = y(s.plugged); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.lineTo(x(series.length - 1), h - 30); ctx.lineTo(x(0), h - 30); ctx.closePath();
   ctx.fillStyle = grad; ctx.fill();
-  line('balance', '#8fe388');
-  const pgrad = ctx.createLinearGradient(0, 0, w, 0);
-  pgrad.addColorStop(0, '#ffb02e'); pgrad.addColorStop(1, '#a6ff3e');
-  line('plugged', pgrad);
+  line('balance', '#d8e6c3', 2, [6, 5]);
+line('plugged', '#a6ff3e', 3.5);
   const last = series[series.length - 1];
-  ctx.font = '700 14px Sometype, monospace'; ctx.textAlign = 'right';
-  ctx.fillStyle = '#ffb02e'; ctx.fillText(fmt(last.plugged), w - 16, y(last.plugged) - 10);
-  ctx.fillStyle = '#f3ecd9'; ctx.fillText(fmt(last.balance), w - 16, y(last.balance) + 18);
+  // payday rule at the end of the projection
+  ctx.strokeStyle = 'rgba(255,176,46,.75)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(plotRight, 10); ctx.lineTo(plotRight, h - 30); ctx.stroke();
+  ctx.setLineDash([]);
+  // end labels in the right gutter, kept apart so they never collide
+  let yPlug = Math.max(18, y(last.plugged));
+  let yBal = Math.min(h - 36, y(last.balance));
+  if (yBal - yPlug < 22) { const mid = (yPlug + yBal) / 2; yPlug = mid - 11; yBal = mid + 11; }
+  ctx.font = '700 14px Sometype, monospace'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#a6ff3e'; ctx.fillText(fmt(last.plugged), plotRight + 10, yPlug + 5);
+  ctx.fillStyle = '#f3ecd9'; ctx.fillText(fmt(last.balance), plotRight + 10, yBal + 5);
   // payday marker at the end of the projection
   const px = x(series.length - 1), py = y(last.plugged);
   ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
@@ -278,8 +286,8 @@ function drawChart(series) {
   ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
   ctx.fillStyle = '#a6ff3e'; ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#a6ff3e'; ctx.font = '700 13px Sometype, monospace';
-  ctx.fillText('PAYDAY', w - 16, Math.max(14, py - 22));
+  ctx.fillStyle = '#ffb02e'; ctx.font = '700 13px Sometype, monospace'; ctx.textAlign = 'right';
+  ctx.fillText('PAYDAY', plotRight - 8, 20);
   ctx.textAlign = 'left';
 }
 
@@ -471,7 +479,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
           continue;
         }
         const tone = h % 100;
-        const alpha = 0.24 + ((h >> 7) % 28) / 100; // .24-.51, reads through glass
+        const alpha = 0.20 + ((h >> 7) % 24) / 100; // .20-.43, faint through glass
         t.fillStyle = tone < 4 ? `rgba(166,255,62,${alpha * 0.9})`
           : tone < 7 ? `rgba(255,176,46,${alpha * 0.8})`
           : tone < 11 ? `rgba(243,236,217,${alpha * 0.7})`
@@ -490,7 +498,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
   /* Cursor light: a very faint radial brightening of the glyph wall
      around the pointer, like a soft lamp held over ciphertext. No ring,
      no dot, no click effect, no trail. Radius 130px, a plateau of
-     alpha 0.08 out to ~58%, then a feathered fade to nothing, so the
+     alpha 0.14 out to ~58%, then a feathered fade to nothing, so the
      glyphs near the cursor read slightly brighter and nothing else
      changes. Mouse/pen only; touch never triggers it. */
   let cursor = null; // {x, y} in viewport coords, null when pointer is away
@@ -499,8 +507,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
     if (!cursor) return;
     const R = 130;
     const glow = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, R);
-    glow.addColorStop(0, 'rgba(190,255,140,0.08)');
-    glow.addColorStop(0.58, 'rgba(190,255,140,0.08)');
+    glow.addColorStop(0, 'rgba(190,255,140,0.14)');
+    glow.addColorStop(0.58, 'rgba(190,255,140,0.14)');
     glow.addColorStop(1, 'rgba(190,255,140,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(cursor.x - R, cursor.y - R, R * 2, R * 2);
