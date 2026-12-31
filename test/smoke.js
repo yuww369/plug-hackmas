@@ -340,14 +340,14 @@ async function httpTests() {
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
       assert((appJs.match(/pointermove/g) || []).length === 1); // gentle orb tilt only
       const css2 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-      assert(/backdrop-filter:blur\(24px\) saturate\(1\.05\)/.test(css2)); // clear liquid glass, strong blur, no green saturation
-      assert(/--liquid:/.test(css2) && /rgba\(200,200,200,\.05\)/.test(css2) && !/--liquid:[^;]*rgba\(23,92,58/.test(css2)); // neutral clear gradient, glyphs show through blurred
-      assert((css2.match(/backdrop-filter:blur\(16px\)/g) || []).length >= 4); // chips/buttons/inputs same liquid glass
+      assert(!/backdrop-filter/.test(css2)); // squbit flat: no glass blur anywhere
+      assert(/flat cream blocks/.test(css2) && /background:var\(--cream\);color:var\(--ink\)/.test(css2)); // cream blocks on the glyph wall
+      assert(/\*\{border-radius:0!important\}/.test(css2)); // square corners everywhere
     });
     check('parallax layers and hero orb in dedicated space', () => {
       const css3 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
       const home3 = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-      assert(/--liquid-lift:0 30px 70px/.test(css3) && !/--bevel/.test(css3)); // floating liquid shadow, no hard bevel
+      assert(!/--liquid|--bevel|backdrop-filter/.test(css3)); // no glass, no bevel, no floating shadow
       assert(/\.hero-orb\{[^}]*pointer-events:none/.test(css3)); // decoration only
       assert(/id="heroOrb"/.test(home3) && /aria-hidden="true"/.test(home3));
       assert(/drawPlugOrb/.test(appJs) && /heroOrb/.test(appJs)); // canvas 3D visual, zero dependency
@@ -357,13 +357,12 @@ async function httpTests() {
       assert(/farOff/.test(appJs) && /scrollY \* 0\.07/.test(appJs) && /scrollY \* 0\.22/.test(appJs)); // two parallax planes
       assert(/reducedMotion/.test(appJs) && /IntersectionObserver/.test(appJs)); // still frame + pauses off-screen
     });
-    check('liquid glass everywhere: feathered, inner shadow, micro-ripple', () => {
+    check('squbit flat poster: cream blocks, square, no glass', () => {
       const css4 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
-      assert(/Liquid glass everywhere/.test(css4) && /backdrop-filter:blur\(24px\) saturate\(1\.05\)/.test(css4));
-      assert(/border:1px solid rgba\(255,255,255,\.16\)/.test(css4) && /border-radius:28px/.test(css4)); // feathered edge, soft rounded
-      assert(/--liquid-edge:inset 0 1px 1px/.test(css4) && /inset 0 -18px 30px/.test(css4)); // inner highlight + soft inner shadow
-      assert(/\.leak:hover::before/.test(css4) && /transform:scale\(1\.012\)/.test(css4)); // hover micro-ripple
-      assert(/\.btn\{border-radius:999px/.test(css4) && /input\[type="text"\]/.test(css4)); // buttons and inputs included
+      assert(/squbit poster finish/.test(css4) && !/backdrop-filter|liquid/i.test(css4));
+      assert(/\.rows dt\{background:var\(--seal\)/.test(css4) && /\.connectors \.role\{background:var\(--cream\)/.test(css4)); // dark label, cream value
+      assert(/\.strip\{background:var\(--cream\);color:var\(--ink\)/.test(css4)); // ragged decrypted strips
+      assert(!/border-radius:(?!0)/.test(css4.replace(/border-radius:50%/g, '')) || /\*\{border-radius:0!important\}/.test(css4));
       assert(!/--bevel|fresnel|scroll-sheen|mix-blend-mode:screen/.test(css4));
       assert(!/rotateX\(var\(--rx\)\)/.test(css4) && !/glassPane/.test(appJs)); // no pane tilt
     });
