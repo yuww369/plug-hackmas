@@ -23,17 +23,17 @@ check('demo dataset has salary + expenses', () => {
   assert(tx.length > 60);
 });
 check('forgotten gym detected at $49/mo', () => {
-  const l = a.leaks.find((x) => x.kind === 'forgotten' && /GymFit/.test(x.merchant));
+  const l = a.leaks.find((x) => x.kind === 'forgotten' && /Planet Fitness/.test(x.merchant));
   assert(l, 'gym leak missing'); assert.strictEqual(l.monthly, 49);
 });
 check('duplicate/forgotten streaming detected', () => {
-  assert(a.leaks.some((x) => /CineMax/.test(x.merchant)));
+  assert(a.leaks.some((x) => /Hulu/.test(x.merchant)));
 });
 check('duplicate cloud storage detected', () => {
-  assert(a.leaks.some((x) => /DrivePlus/.test(x.merchant)));
+  assert(a.leaks.some((x) => /Google One/.test(x.merchant)));
 });
 check('internet price increase = $20/mo', () => {
-  const l = a.leaks.find((x) => x.kind === 'price-increase' && /FiberNet/.test(x.merchant));
+  const l = a.leaks.find((x) => x.kind === 'price-increase' && /Xfinity/.test(x.merchant));
   assert(l); assert.strictEqual(l.monthly, 20);
 });
 check('electricity spike detected', () => {
@@ -88,7 +88,7 @@ check('biggest leak is undecided only', () => {
   assert(b.biggest && b.biggest.id !== a.leaks[0].id);
 });
 check('ingest parses CSV and simple lines', () => {
-  const parsed = parseIngest('2026-12-01,Salary,3200,income\n2026-12-03,StreamFlix,-15.49,streaming\nCoffee -6.50');
+  const parsed = parseIngest('2026-12-01,Salary,3200,income\n2026-12-03,Netflix,-15.49,streaming\nCoffee -6.50');
   assert.strictEqual(parsed.length, 3);
   assert.strictEqual(parsed[1].amount, -15.49);
   assert.strictEqual(parsed[2].amount, -6.5);
@@ -249,7 +249,7 @@ async function httpTests() {
       body: JSON.stringify({ text }) }).then((r) => r.json());
     const biggest = await agent('What is my biggest leak?');
     check('agent chat names biggest leak with real amount', () => {
-      assert(/Daily Grind Coffee/.test(biggest.answer), biggest.answer);
+      assert(/Blue Bottle Coffee/.test(biggest.answer), biggest.answer);
       assert(/\$65\.00/.test(biggest.answer));
       assert.strictEqual(biggest.mode, 'deterministic');
       assert(/no LLM/.test(biggest.label));
@@ -280,20 +280,20 @@ async function httpTests() {
       { role: 'agent', text: biggest.answer }]);
     check('agent follow-up "plug it" uses session context', () => {
       assert(follow.proposal && follow.proposal.monthly === 65, JSON.stringify(follow));
-      assert(/Daily Grind Coffee/.test(follow.answer));
+      assert(/Blue Bottle Coffee/.test(follow.answer));
     });
     const second = await agent('What about the second one?');
-    check('agent ordinal second leak is City Electric', () =>
-      assert(/City Electric/.test(second.answer) && /\$56\.30/.test(second.answer), second.answer));
+    check('agent ordinal second leak is Con Edison', () =>
+      assert(/Con Edison/.test(second.answer) && /\$56\.30/.test(second.answer), second.answer));
     const coffee = await agent('tell me about the coffee');
     check('agent merchant partial name answers specifically', () =>
-      assert(/Daily Grind Coffee/.test(coffee.answer) && /\$65\.00/.test(coffee.answer), coffee.answer));
+      assert(/Blue Bottle Coffee/.test(coffee.answer) && /\$65\.00/.test(coffee.answer), coffee.answer));
     const top3 = await agent('How much if I plug the top 3?');
     check('agent top-3 savings math from real leaks', () =>
       assert(/\$170\.30 a month/.test(top3.answer), top3.answer));
     const eating = await agent('what is eating my money?');
     check('agent beginner phrasing understands biggest leak', () =>
-      assert(/Daily Grind Coffee/.test(eating.answer), eating.answer));
+      assert(/Blue Bottle Coffee/.test(eating.answer), eating.answer));
     check('nextPatrolAt is next 23:00 UTC', () => {
       assert.strictEqual(PATROL_CRON, '0 23 * * *');
       assert.strictEqual(nextPatrolAt('2026-12-31T06:00:00Z'), '2026-12-31T23:00:00.000Z');
@@ -322,7 +322,7 @@ async function httpTests() {
         /Approve a plug/.test(home2) &&
         /Nightly patrol/.test(home2) &&
         /Ask in plain words/.test(home2) &&
-        /2026-12-03,StreamFlix/.test(home2) &&
+        /2026-12-03,Netflix/.test(home2) &&
         /LIVE = working now/.test(home2) &&
         !/beginner-note/.test(home2)));
     const appJs = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
@@ -364,9 +364,10 @@ async function httpTests() {
       assert(!/--bevel|fresnel|scroll-sheen|mix-blend-mode:screen/.test(css4)); // no 3D glass layers
       assert(!/rotateX\(var\(--rx\)\)/.test(css4) && !/glassPane/.test(appJs)); // no pane tilt
     });
-    check('leak cards use plain labels', () =>
-      assert(/You lose/.test(appJs) && /card-label">Proof</.test(appJs) &&
-        /card-label">Fix</.test(appJs) && /needs your OK/.test(appJs) &&
+    check('leak cards use plain per-kind labels', () =>
+      assert(/You lose/.test(appJs) && /Still billing, unused/.test(appJs) &&
+        /Two services, one job/.test(appJs) && /leakSignal/.test(appJs) &&
+        /needs your OK/.test(appJs) &&
         !/decision-help/.test(appJs) &&
         /updateGuide/.test(appJs)));
     await fetch(base + '/api/reset', { method: 'POST', body: '{}' });

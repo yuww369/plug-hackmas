@@ -85,6 +85,73 @@ function sparkline(leak) {
       stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
     <circle cx="${xy[xy.length - 1][0]}" cy="${xy[xy.length - 1][1]}" r="3.2" fill="${st.c}"/></svg>`;
 }
+
+const KIND_META = {
+  'forgotten':      { proof: 'Still billing, unused', fix: 'Cancel it',       approve: 'Approve cancellation' },
+  'duplicate':      { proof: 'Two services, one job', fix: 'Keep one',        approve: 'Approve cancellation' },
+  'price-increase': { proof: 'Old price, new price',  fix: 'Negotiate',       approve: 'Approve negotiation' },
+  'bill-spike':     { proof: 'Normal bill vs this one', fix: 'Dispute it',    approve: 'Approve dispute' },
+  'small-recurring':{ proof: 'The drip',              fix: 'Cap the habit',   approve: 'Approve the cap' },
+  'interest':       { proof: 'The burn',              fix: 'Cut the APR',     approve: 'Approve APR ask' },
+  'trial':          { proof: 'Countdown',             fix: 'Cancel in time',  approve: 'Approve cancellation' },
+};
+const kindMeta = (k) => KIND_META[k] || { proof: 'Proof', fix: 'Fix', approve: 'Approve & plug it' };
+const amountsIn = (t) => (String(t).match(/\$([\d,]+\.\d{2})/g) || [])
+  .map((m) => Number(m.slice(1).replace(/,/g, ''))).filter((n) => n > 0);
+/* Each leak kind gets its own evidence shape, so ten cards never read as
+   one template repeated: dormant meter, overlap rows, price arrow, spike
+   bars, drip dots, APR burn, trial countdown. Raw ledger lines stay
+   underneath where they are the proof. */
+function leakSignal(l) {
+  const ev = String(l.evidence || '');
+  const ledger = `<div class="evidence ledger">${esc(ev)}</div>`;
+  if (l.kind === 'forgotten') {
+    const days = Number((/(\d+) days/.exec(l.title) || [])[1] || 0);
+    return `<div class="signal sig-dormant"><div class="sig-big">${days}<small> days unused</small></div>
+      <div class="sig-meter"><span style="width:${Math.min(100, Math.round(days / 120 * 100))}%"></span></div>
+      <div class="sig-note">Still charging every month.</div></div>` + ledger;
+  }
+  if (l.kind === 'duplicate') {
+    const rows = ev.split('\n').filter(Boolean).map((line) => {
+      const i = line.indexOf(':');
+      return `<div class="sig-row"><span>${esc(i > 0 ? line.slice(0, i) : line)}</span><b>${esc(i > 0 ? line.slice(i + 1).trim() : '')}</b></div>`;
+    }).join('');
+    return `<div class="signal sig-overlap">${rows}<div class="sig-note">Same job, paid twice.</div></div>`;
+  }
+  if (l.kind === 'price-increase') {
+    const a = amountsIn(ev), oldP = a[0], newP = a[a.length - 1];
+    const pct = oldP ? Math.round((newP / oldP - 1) * 100) : 0;
+    return `<div class="signal sig-price"><span class="sig-old">${fmt(oldP)}</span><span class="sig-arrow">→</span><span class="sig-new">${fmt(newP)}</span><span class="sig-pct">+${pct}%</span></div>` + ledger;
+  }
+  if (l.kind === 'bill-spike') {
+    const a = amountsIn(ev), latest = a[a.length - 1];
+    const prev = a.slice(0, -1).sort((x, y) => x - y);
+    const normal = prev.length ? prev[Math.floor(prev.length / 2)] : latest;
+    const pct = normal ? Math.round((latest / normal - 1) * 100) : 0;
+    return `<div class="signal sig-spike">
+      <div class="sig-bar-row"><span>normal</span><span class="sig-track"><span style="width:${Math.round(normal / latest * 100)}%"></span></span><b>${fmt(normal)}</b></div>
+      <div class="sig-bar-row hot"><span>this bill</span><span class="sig-track"><span style="width:100%"></span></span><b>${fmt(latest)}</b></div>
+      <div class="sig-note">+${pct}% above your own history.</div></div>` + ledger;
+  }
+  if (l.kind === 'small-recurring') {
+    const count = Number((/(\d+) charges/.exec(ev) || [])[1] || 0);
+    const dots = Array.from({ length: Math.min(count, 24) }, () => '<i></i>').join('');
+    return `<div class="signal sig-drip"><div class="sig-dots">${dots}</div>
+      <div class="sig-note">${count} small charges in 30 days. Each one felt like nothing.</div></div>` + ledger;
+  }
+  if (l.kind === 'interest') {
+    const apr = (/APR ([\d.]+%)/.exec(ev) || [])[1] || '';
+    return `<div class="signal sig-burn"><div class="sig-big">${esc(apr)}<small> APR</small></div>
+      <div class="sig-note">${fmt(l.yearly)} a year, buying nothing.</div></div>` + ledger;
+  }
+  if (l.kind === 'trial') {
+    const days = Number((/in (\d+) days/.exec(l.title) || [])[1] || 0);
+    const segs = Array.from({ length: 7 }, (_, i) => `<i class="${i < days ? 'on' : ''}"></i>`).join('');
+    return `<div class="signal sig-count"><div class="sig-segs">${segs}</div>
+      <div class="sig-note">${days} days until the first real charge.</div></div>` + ledger;
+  }
+  return ledger;
+}
 function renderDashboard(a) {
   const leaking = a.transactionCount ? a.totalLeakingMonthly : 0;
   const plugged = a.savedMonthly || 0;
@@ -158,24 +225,24 @@ function render(a) {
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p><span>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</span></p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p><span>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</span></p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,Netflix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
-    wrap.innerHTML = a.leaks.map((l) => { const st = kindStyle(l.kind); return `
-      <article class="leak ${l.decision ? 'decided-' + l.decision : ''}"
+    wrap.innerHTML = a.leaks.map((l) => { const st = kindStyle(l.kind); const km = kindMeta(l.kind); return `
+      <article class="leak leak-kind-${esc(l.kind)} ${l.decision ? 'decided-' + l.decision : ''}"
         style="--leak-accent:${st.c};--leak-tint:${st.tint}">
         <div class="leak-grid">
           <div>
             <h3 class="leak-title">${esc(l.title)}</h3>
             <div class="badges">
-              <span class="badge">${esc(l.kind.replace(/-/g, ' '))}</span>
+              <span class="badge badge-kind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${st.icon}</svg>${esc(l.kind.replace(/-/g, ' '))}</span>
               <span class="badge" title="Confidence means how sure PLUG is">${Math.round(l.confidence * 100)}% sure</span>
               ${l.decision ? `<span class="badge state-${l.decision}"><span class="dot"></span>${l.decision}</span>` : '<span class="badge awaiting"><span class="dot"></span>needs your OK</span>'}
             </div>
-            <p class="card-label">Proof</p>
-            <div class="evidence">${esc(l.evidence)}</div>
-            <p class="card-label">Fix</p>
+            <p class="card-label">${esc(km.proof)}</p>
+            ${leakSignal(l)}
+            <p class="card-label">${esc(km.fix)}</p>
             <p class="rec"><span>${esc(l.recommendation)}</span></p>
             <details><summary>Ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
           </div>
@@ -187,8 +254,9 @@ function render(a) {
               <div class="share-head"><span>share of leak</span><span>${a.totalLeakingMonthly + a.savedMonthly > 0 ? Math.round(l.monthly / (a.totalLeakingMonthly + a.savedMonthly) * 100) : 0}%</span></div>
               <div class="share-track"><div class="share-fill" style="width:${Math.max(4, Math.round(l.monthly / maxMonthly * 100))}%"></div></div>
             </div>
+            ${['price-increase','bill-spike','small-recurring','interest'].includes(l.kind) ? '<div class="leak-spark">' + sparkline(l) + '</div>' : ''}
             <div class="leak-actions">
-              <button class="btn btn-main" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>Approve &amp; plug it</button>
+              <button class="btn btn-main" data-decide="approved" data-id="${esc(l.id)}" ${l.decision === 'approved' ? 'disabled' : ''}>${esc(km.approve)}</button>
               <button class="btn btn-alt" data-decide="rejected" data-id="${esc(l.id)}" ${l.decision === 'rejected' ? 'disabled' : ''}>${l.decision === 'approved' ? 'Undo — keep paying' : 'Reject — keep paying'}</button>
             </div>
           </div>
@@ -754,7 +822,7 @@ async function sendChat(text) {
       box.innerHTML = '<b>Approval prepared — not executed yet</b>' +
         esc(r.proposal.merchant) + ' · ' + fmt(r.proposal.monthly) + '/mo · ' + fmt(r.proposal.yearly) + '/yr' +
         '<div class="draft">' + esc(r.proposal.draft) + '</div>' +
-        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">Approve &amp; plug it</button>' +
+        '<div class="cta"><button class="btn btn-main" data-chat-decide="approved">${esc(km.approve)}</button>' +
         '<button class="btn btn-alt" data-chat-decide="rejected">Reject — keep paying</button></div>' +
         '';
       log.appendChild(box);

@@ -188,47 +188,47 @@ function demoTransactions() {
   const add = (days, name, amount, category, note) =>
     tx.push({ id: crypto.randomUUID().slice(0, 8), date: daysAgo(days), name, amount, category, note: note || '' });
   // Income: salary every ~30 days, next payday in 12 days.
-  for (const d of [72, 42, 12]) add(d, 'Salary — Northwind Studio', 3200, 'income', 'monthly salary');
+  for (const d of [72, 42, 12]) add(d, 'Direct deposit — payroll', 3200, 'income', 'monthly salary');
   // Rent + essentials
-  for (const d of [70, 40, 10]) add(d, 'Rent', -1100, 'housing', '');
+  for (const d of [70, 40, 10]) add(d, 'Rent — Maple St Apartments', -1100, 'housing', '');
   for (const d of [69, 39, 9]) add(d, 'Savings transfer', -650, 'savings', 'automatic');
-  for (const d of [52, 22, 3]) add(d, 'Dining out', -84.5, 'dining', '');
-  for (const d of [47, 17]) add(d, 'Pharmacy', -36.2, 'health', '');
-  for (const d of [68, 38, 8]) add(d, 'Groceries — Market Basket', -212.4, 'groceries', '');
-  for (const d of [60, 30, 2]) add(d, 'Groceries — Market Basket', -186.9, 'groceries', '');
-  for (const d of [55, 25]) add(d, 'Transit pass', -75, 'transport', '');
-  add(5, 'Transit pass', -75, 'transport', '');
+  for (const d of [52, 22, 3]) add(d, 'Sweetgreen', -84.5, 'dining', '');
+  for (const d of [47, 17]) add(d, 'CVS Pharmacy', -36.2, 'health', '');
+  for (const d of [68, 38, 8]) add(d, 'Whole Foods Market', -212.4, 'groceries', '');
+  for (const d of [60, 30, 2]) add(d, 'Whole Foods Market', -186.9, 'groceries', '');
+  for (const d of [55, 25]) add(d, 'Clipper transit pass', -75, 'transport', '');
+  add(5, 'Clipper transit pass', -75, 'transport', '');
   // Utilities: electricity spikes in the latest month
-  add(66, 'City Electric', -86.2, 'utilities', '');
-  add(36, 'City Electric', -92.4, 'utilities', '');
-  add(6, 'City Electric', -148.7, 'utilities', 'estimated reading');
+  add(66, 'Con Edison', -86.2, 'utilities', '');
+  add(36, 'Con Edison', -92.4, 'utilities', '');
+  add(6, 'Con Edison', -148.7, 'utilities', 'estimated reading');
   // Internet price increase
-  add(64, 'FiberNet Internet', -59.99, 'utilities', '');
-  add(34, 'FiberNet Internet', -59.99, 'utilities', '');
-  add(4, 'FiberNet Internet', -79.99, 'utilities', 'promo ended');
+  add(64, 'Xfinity Internet', -59.99, 'utilities', '');
+  add(34, 'Xfinity Internet', -59.99, 'utilities', '');
+  add(4, 'Xfinity Internet', -79.99, 'utilities', 'promo ended');
   // Subscriptions
-  for (const [d, a] of [[63, -12.99], [33, -12.99], [3, -15.49]]) add(d, 'StreamFlix', a, 'streaming', 'watched weekly');
-  for (const d of [61, 31, 1]) add(d, 'CineMax+', -13.99, 'streaming', 'last used 58 days ago');
-  for (const d of [62, 32, 2]) add(d, 'GymFit Club', -49, 'fitness', 'last visit 74 days ago');
-  for (const d of [59, 29]) add(d, 'CloudVault 2TB', -9.99, 'cloud storage', 'photos backup');
-  add(0, 'CloudVault 2TB', -9.99, 'cloud storage', 'photos backup');
-  for (const d of [58, 28]) add(d, 'DrivePlus 2TB', -9.99, 'cloud storage', 'last used 91 days ago');
-  add(0, 'DrivePlus 2TB', -9.99, 'cloud storage', 'last used 91 days ago');
-  for (const d of [57, 27]) add(d, 'MusicWave', -10.99, 'music', 'used daily');
-  add(0, 'MusicWave', -10.99, 'music', 'used daily');
+  for (const [d, a] of [[63, -12.99], [33, -12.99], [3, -15.49]]) add(d, 'Netflix', a, 'streaming', 'watched weekly');
+  for (const d of [61, 31, 1]) add(d, 'Hulu', -13.99, 'streaming', 'last used 58 days ago');
+  for (const d of [62, 32, 2]) add(d, 'Planet Fitness', -49, 'fitness', 'last visit 74 days ago');
+  for (const d of [59, 29]) add(d, 'iCloud+ 2TB', -9.99, 'cloud storage', 'photos backup');
+  add(0, 'iCloud+ 2TB', -9.99, 'cloud storage', 'photos backup');
+  for (const d of [58, 28]) add(d, 'Google One 2TB', -9.99, 'cloud storage', 'photos backup');
+  add(0, 'Google One 2TB', -9.99, 'cloud storage', 'photos backup');
+  for (const d of [57, 27]) add(d, 'Spotify Premium', -10.99, 'music', 'used daily');
+  add(0, 'Spotify Premium', -10.99, 'music', 'used daily');
   // Phone: second line nobody uses
-  for (const d of [65, 35, 5]) add(d, 'Mobile — main line', -45, 'phone', '');
-  for (const d of [65, 35, 5]) add(d, 'Mobile — spare line', -25, 'phone', 'last used 120 days ago');
+  for (const d of [65, 35, 5]) add(d, 'T-Mobile — main line', -45, 'phone', '');
+  for (const d of [65, 35, 5]) add(d, 'T-Mobile — spare line', -25, 'phone', 'last used 120 days ago');
   // Trial about to convert
-  add(11, 'DesignPro trial', 0, 'software', 'free trial ends in 3 days, then $24.99/month');
+  add(11, 'Adobe Creative Cloud trial', 0, 'software', 'free trial ends in 3 days, then $24.99/month');
   // Credit card interest
-  for (const d of [50, 20]) add(d, 'Card interest charge', -38.2, 'interest', 'APR 24.99%');
-  add(1, 'Card interest charge', -38.2, 'interest', 'APR 24.99%');
+  for (const d of [50, 20]) add(d, 'Chase Sapphire interest', -38.2, 'interest', 'APR 24.99%');
+  add(1, 'Chase Sapphire interest', -38.2, 'interest', 'APR 24.99%');
   // Small recurring: coffee 18x in the last 30 days
-  for (let i = 0; i < 18; i++) add(1 + i, 'Daily Grind Coffee', -6.5, 'coffee', '');
-  for (let i = 0; i < 6; i++) add(32 + i * 4, 'Daily Grind Coffee', -6.5, 'coffee', '');
+  for (let i = 0; i < 18; i++) add(1 + i, 'Blue Bottle Coffee', -6.5, 'coffee', '');
+  for (let i = 0; i < 6; i++) add(32 + i * 4, 'Blue Bottle Coffee', -6.5, 'coffee', '');
   // Food delivery fees
-  for (let i = 0; i < 9; i++) add(2 + i * 3, 'FoodDash delivery fee', -4.99, 'delivery fees', '');
+  for (let i = 0; i < 9; i++) add(2 + i * 3, 'DoorDash delivery fee', -4.99, 'delivery fees', '');
   return tx.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -972,7 +972,7 @@ async function handle(req, res, p) {
       if (body.__timeout) return send(res, 408, { error: 'Request timed out.' });
       if (body.__tooBig) return send(res, 413, { error: 'Input too large. Paste a smaller export.' });
       const tx = parseIngest(body.text || '');
-      if (!tx.length) return send(res, 400, { error: 'No transactions parsed. Use CSV lines: 2026-12-01,StreamFlix,-15.49,streaming' });
+      if (!tx.length) return send(res, 400, { error: 'No transactions parsed. Use CSV lines: 2026-12-01,Netflix,-15.49,streaming' });
       if (state.transactions.length + tx.length > MAX_TRANSACTIONS) {
         return send(res, 413, { error: `That would exceed ${MAX_TRANSACTIONS} stored transactions. Reset or paste a smaller export.` });
       }
