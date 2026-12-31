@@ -730,7 +730,7 @@ const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; " +
-    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src data: blob:; " +
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; " +
     "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 function send(res, code, body, type, extraHeaders) {
