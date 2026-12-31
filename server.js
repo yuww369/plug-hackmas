@@ -708,13 +708,17 @@ async function agentChatLLM(text, history) {
     transactionCount: a.transactionCount, source: a.source,
     totalLeakingMonthly: a.totalLeakingMonthly, totalLeakingYearly: a.totalLeakingYearly,
     savedMonthly: a.savedMonthly,
+    biggestLeak: open[0] ? { merchant: open[0].merchant, monthly: open[0].monthly } : null,
+    openLeaksNote: 'openLeaks is sorted biggest first; rankings come from this order',
     openLeaks: open.slice(0, 10).map((l) => ({ merchant: l.merchant, kind: l.kind,
       monthly: l.monthly, yearly: l.yearly, confidencePct: Math.round(l.confidence * 100),
+      monthlyMeaning: 'amount saved per month if this leak is plugged, NOT total spend at this merchant',
       title: l.title, evidence: l.evidence, recommendation: l.recommendation,
       preparedAction: l.action.label })),
     forecast: { balance: a.forecast.balance, nextPayday: a.forecast.nextPayday,
       daysToPayday: a.forecast.daysToPayday, projectedAtPayday: a.forecast.projectedAtPayday,
       projectedPlugged: a.forecast.projectedPlugged,
+      projectedPluggedMeaning: 'projected balance only if EVERY open leak is plugged; one action alone only moves toward it',
       lowPoint: a.forecast.lowPoint },
     spendingLast30DaysByCategory: a.byCategory,
     liveConnectors: connectorStatus().map((c) => c.name),
@@ -726,18 +730,39 @@ async function agentChatLLM(text, history) {
   const hist = (Array.isArray(history) ? history : []).slice(-6)
     .map((h) => clean((h && h.role) || 'user', 10) + ': ' + clean((h && h.text) || '', 500)).join('\n');
   const prompt =
-    'You are PLUG, a personal money-leak guardian. Answer the user in plain, warm English, ' +
-    '2-5 short sentences, no markdown, no bullet list.\n' +
-    'HARD RULES: Use ONLY facts and numbers from CONTEXT below. Never invent, estimate, ' +
-    'round differently, or calculate new numbers. Copy dollar amounts exactly as given. ' +
-    'If the context cannot answer, say so and point at what you can see. ' +
-    'Nothing is ever executed without the user approving. Only say a proposal/action is ' +
-    'prepared or waiting for approval when proposalPrepared in CONTEXT is not null; ' +
-    'when it is null, never claim anything is prepared, queued, or waiting. ' +
+    'You are PLUG, a personal money-leak guardian chatting with your user like a sharp, ' +
+    'warm human friend — not a report generator.\n' +
+    'STYLE IS THE USER\'S CALL: Follow the style, tone, language, analogy, format, and ' +
+    'length the user asks for, and really commit to it. If they say "explain like I am ' +
+    'five", actually explain it like they are five — simple words, a concrete everyday ' +
+    'analogy (a bucket with little holes, a backpack slowly emptying), no adult finance ' +
+    'summary. If they want it blunt, be blunt; playful, be playful; a story, a poem, a ' +
+    'one-liner, a coach pep talk — do that. When they ask for no style, answer naturally ' +
+    'and conversationally, in your own voice, as long or short as the question deserves. ' +
+    'Answer the actual question asked; do not dump every stat you can see, and do not ' +
+    'fall back on a fixed summary template or stock closing line. Plain text only: ' +
+    'paragraphs and simple dash lines are fine when they help, no markdown headings or bold.\n' +
+    'HARD RULES ON FACTS (style is free, facts are not): Use ONLY facts and numbers from ' +
+    'CONTEXT below. Never invent, estimate, round differently, or calculate new numbers. ' +
+    'Copy dollar amounts exactly as given, in digits. In analogies, spell small counts ' +
+    'as words (ten little holes), but engine amounts always stay exact digits. ' +
+    'If the context cannot answer, say so in the requested style ' +
+    'and point at what you can see. Mind what the numbers MEAN: a leak\'s monthly/yearly ' +
+    'is the amount saved if it is plugged, not the total spent at that merchant — evidence ' +
+    'may show a different total spend, never present the saving as the total cost. ' +
+    'projectedPlugged is the payday balance only if EVERY open leak is plugged; a single ' +
+    'action only helps toward it, never claim one fix alone reaches it. No exaggerated ' +
+    'causal claims. Rankings follow CONTEXT order: openLeaks is sorted biggest first ' +
+    'and biggestLeak is the single biggest — never name a different leak as biggest. ' +
+    'Nothing is ever executed without the user approving. Only say a ' +
+    'proposal/action is prepared or waiting for approval when proposalPrepared in CONTEXT ' +
+    'is not null; when it is null, never claim anything is prepared, queued, or waiting. ' +
     'Never say anything is done.\n' +
     (hist ? 'RECENT CHAT:\n' + hist + '\n' : '') +
     'USER QUESTION: ' + clean(text, 2000) + '\n' +
-    'ENGINE DRAFT ANSWER (facts verified, rephrase freely): ' + draft.answer + '\n' +
+    'ENGINE DRAFT ANSWER (facts verified, rephrase freely): ' + draft.answer +
+    '\nThe draft is a fact reference only — ignore its wording, structure, and tone ' +
+    'whenever the user\'s requested style calls for something different.\n' +
     'CONTEXT JSON: ' + JSON.stringify(context);
   const allowed = numbersIn(JSON.stringify(context) + ' ' + draft.answer + ' ' + clean(text, 2000));
   let lastErr = null;
@@ -747,7 +772,7 @@ async function agentChatLLM(text, history) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 25000,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 400 },
+          generationConfig: { temperature: 0.85, maxOutputTokens: 700 },
         }),
       });
       if (!r.ok) { lastErr = new Error('model ' + model + ' HTTP ' + r.status); continue; }
@@ -756,7 +781,9 @@ async function agentChatLLM(text, history) {
         j.candidates[0].content.parts;
       let answer = parts ? parts.map((x) => x.text || '').join('').trim() : '';
       if (!answer) throw new Error('Gemini returned no text');
-      answer = answer.replace(/\s+/g, ' ').slice(0, 1500);
+      answer = answer.replace(/\r/g, '').replace(/\*\*/g, '').replace(/`/g, '')
+        .replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n')
+        .trim().slice(0, 2000);
       const invented = numbersIn(answer).filter((n) =>
         !allowed.some((m) => Math.abs(m - n) < 0.005));
       if (invented.length) throw new Error('LLM invented numbers: ' + invented.join(','));
@@ -768,7 +795,7 @@ async function agentChatLLM(text, history) {
       }
       return { ...draft, answer, mode: 'llm-gemini', model,
         label: 'Gemini LLM live via Sprites connector — numbers from the leak engine, approvals still yours.' };
-    } catch (e) { lastErr = e; if (/invented/.test(e.message)) break; }
+    } catch (e) { lastErr = e; /* invented numbers: try the next model before fallback */ }
   }
   return { ...draft, mode: 'deterministic-fallback',
     label: 'Gemini LLM unavailable just now — deterministic fallback from your live leak analysis.',

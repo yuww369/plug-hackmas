@@ -133,11 +133,13 @@ async function httpTests() {
   // Mock Gemini gateway: echoes the verified engine draft back as the LLM
   // reply, or invents a number when the question says INVENT.
   const http = require('http');
+  let lastPrompt = '';
   const mock = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const prompt = JSON.parse(body).contents[0].parts[0].text;
+      lastPrompt = prompt;
       let text;
       if (/INVENT/.test(prompt)) text = 'You are leaking $999.99 a month, trust me.';
       else {
@@ -274,6 +276,11 @@ async function httpTests() {
       assert(/\$65\.00/.test(biggest.answer));
       assert.strictEqual(biggest.mode, 'llm-gemini');
       assert(/Gemini LLM live/.test(biggest.label));
+      // Style is free (ELI5 etc.), facts stay engine-locked, meanings clear.
+      assert(/STYLE IS THE USER'S CALL/.test(lastPrompt), lastPrompt);
+      assert(/explain like I am five/.test(lastPrompt));
+      assert(/amount saved if it is plugged, not the total spent/.test(lastPrompt));
+      assert(/EVERY open leak is plugged/.test(lastPrompt));
     });
     const total = await agent('How much am I leaking?');
     check('agent chat total matches engine (304.97)', () =>
