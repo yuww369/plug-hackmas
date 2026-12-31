@@ -336,12 +336,23 @@ async function httpTests() {
       assert(/dataset\.decrypted/.test(appJs)); // runs once, not every scroll
     });
     check('background has no cursor light and no click wave', () => {
-      assert(!/drawCursorLight|pointermove|pointerleave/i.test(appJs));
+      assert(!/drawCursorLight|pointerleave/i.test(appJs)); // no light follows the cursor
       assert(!/ripple|pointerdown/i.test(appJs)); // clicks do nothing
+      assert((appJs.match(/pointermove/g) || []).length === 1); // tilt only, hero orb + dashboard
       const css2 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
       assert(/backdrop-filter:blur\(14px\) saturate\(1\.85\) brightness\(1\.16\)/.test(css2)); // real glass panels
       assert(/rgba\(23,92,58,\.17\)/.test(css2) && /rgba\(7,26,18,\.30\)/.test(css2)); // low tint, glyphs show through
       assert((css2.match(/backdrop-filter:blur\(10px\)/g) || []).length >= 10); // chips/labels same glass
+    });
+    check('professional 3D depth: glass bevel, parallax layers, hero orb', () => {
+      const css3 = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
+      const home3 = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
+      assert(/--bevel:inset 0 1px 0/.test(css3) && /--lift:0 2px 6px/.test(css3)); // thick glass, layered cast shadow
+      assert(/\.hero-orb\{[^}]*pointer-events:none/.test(css3)); // decoration only
+      assert(/id="heroOrb"/.test(home3) && /aria-hidden="true"/.test(home3));
+      assert(/drawPlugOrb/.test(appJs) && /heroOrb/.test(appJs)); // canvas 3D visual, zero dependency
+      assert(/farOff/.test(appJs) && /scrollY \* 0\.07/.test(appJs) && /scrollY \* 0\.22/.test(appJs)); // two parallax planes
+      assert(/reducedMotion/.test(appJs) && /IntersectionObserver/.test(appJs)); // still frame + pauses off-screen
     });
     check('leak cards use plain labels', () =>
       assert(/You lose/.test(appJs) && /card-label">Proof</.test(appJs) &&

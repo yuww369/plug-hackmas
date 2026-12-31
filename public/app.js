@@ -498,7 +498,16 @@ document.querySelectorAll('.reveal').forEach((el) => {
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!tile.width) return;
-    const off = reducedMotion ? 0 : Math.floor(scrollY * 0.18) % tile.height;
+    // Depth: a far glyph layer (smaller, dimmer, slower) behind the near
+    // wall, so panels floating above read as three separate planes.
+    const farW = tile.width * 0.72, farH = tile.height * 0.72;
+    const farOff = reducedMotion ? 0 : Math.floor(scrollY * 0.07) % farH;
+    ctx.globalAlpha = 0.38;
+    for (let y = -farOff; y < innerHeight; y += farH) {
+      for (let x = -40; x < innerWidth; x += farW) ctx.drawImage(tile, x, y, farW, farH);
+    }
+    ctx.globalAlpha = 1;
+    const off = reducedMotion ? 0 : Math.floor(scrollY * 0.22) % tile.height;
     for (let y = -off; y < innerHeight; y += tile.height) {
       ctx.drawImage(tile, 0, y);
     }
@@ -512,6 +521,126 @@ document.querySelectorAll('.reveal').forEach((el) => {
   }
   addEventListener('resize', build);
   build();
+})();
+
+
+/* Hero visual: a glass PLUG orb drawn on canvas, zero dependencies.
+   Slow rotation, a tilted orbit ring, lime/amber rim reflections, a soft
+   cast shadow, and a gentle tilt toward the cursor. It is decoration only:
+   pointer-events none, clicks do nothing, reduced motion gets one still
+   frame, and it pauses off-screen or when the tab is hidden. */
+(function heroOrb() {
+  const canvas = document.getElementById('heroOrb');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  let size = 0, raf = 0, visible = true;
+  let tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    size = canvas.clientWidth || 320;
+    canvas.width = size * dpr; canvas.height = size * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (reducedMotion) drawPlugOrb(0);
+  }
+  function drawPlugOrb(t) {
+    if (!size) return;
+    const cx = size / 2, cy = size / 2;
+    const R = size * 0.30;
+    const bob = reducedMotion ? 0 : Math.sin(t * 0.0009) * size * 0.012;
+    const oy = cy + bob;
+    ctx.clearRect(0, 0, size, size);
+    // cast shadow on the glyph wall below
+    const sh = ctx.createRadialGradient(cx, cy + R * 1.32, 4, cx, cy + R * 1.32, R * 1.05);
+    sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.ellipse(cx, cy + R * 1.32, R * 1.05, R * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    // orbit ring behind the orb
+    const ring = (front) => {
+      ctx.save();
+      ctx.translate(cx, oy); ctx.rotate(-0.32 + tiltY * 0.4);
+      ctx.scale(1, 0.34);
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 1.42, front ? 0.15 : Math.PI + 0.15, front ? Math.PI - 0.15 : Math.PI * 2 - 0.15);
+      ctx.restore();
+      const g = ctx.createLinearGradient(cx - R * 1.5, oy, cx + R * 1.5, oy);
+      g.addColorStop(0, 'rgba(166,255,62,.85)');
+      g.addColorStop(0.55, 'rgba(243,236,217,.55)');
+      g.addColorStop(1, 'rgba(255,176,46,.9)');
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(2, size * 0.008);
+      ctx.setLineDash([size * 0.05, size * 0.028]);
+      ctx.lineDashOffset = reducedMotion ? 0 : -t * 0.02;
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    ring(false);
+    // glass sphere body
+    const body = ctx.createRadialGradient(cx - R * 0.42, oy - R * 0.48, R * 0.1, cx, oy, R * 1.15);
+    body.addColorStop(0, 'rgba(255,255,255,.92)');
+    body.addColorStop(0.22, 'rgba(201,255,180,.55)');
+    body.addColorStop(0.52, 'rgba(23,92,58,.42)');
+    body.addColorStop(0.82, 'rgba(14,51,36,.72)');
+    body.addColorStop(1, 'rgba(7,26,18,.88)');
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.arc(cx, oy, R, 0, Math.PI * 2); ctx.fill();
+    // plug mark inside the glass, tilting with the cursor
+    ctx.save();
+    ctx.translate(cx + tiltY * R * 0.35, oy + tiltX * R * 0.35);
+    ctx.rotate(tiltY * 0.35);
+    const u = R / 50;
+    const plugGrad = ctx.createLinearGradient(-26 * u, -34 * u, 26 * u, 34 * u);
+    plugGrad.addColorStop(0, '#f3ecd9'); plugGrad.addColorStop(0.55, '#a6ff3e'); plugGrad.addColorStop(1, '#ffb02e');
+    ctx.strokeStyle = plugGrad; ctx.lineWidth = 6.5 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(166,255,62,.55)'; ctx.shadowBlur = 14 * u;
+    ctx.beginPath();
+    ctx.moveTo(-13 * u, -34 * u); ctx.lineTo(-13 * u, -14 * u);
+    ctx.moveTo(13 * u, -34 * u); ctx.lineTo(13 * u, -14 * u);
+    ctx.moveTo(-24 * u, -14 * u); ctx.lineTo(24 * u, -14 * u);
+    ctx.lineTo(24 * u, -4 * u);
+    ctx.arc(0, -4 * u, 24 * u, 0, Math.PI, false);
+    ctx.lineTo(-24 * u, -14 * u);
+    ctx.moveTo(0, 20 * u); ctx.quadraticCurveTo(2 * u, 30 * u, -6 * u, 38 * u);
+    ctx.stroke();
+    ctx.restore();
+    // rim reflections: lime upper-left, amber lower-right
+    ctx.lineWidth = Math.max(2, size * 0.007); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(166,255,62,.9)';
+    ctx.beginPath(); ctx.arc(cx, oy, R - 1.5, Math.PI * 0.95, Math.PI * 1.55); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,176,46,.85)';
+    ctx.beginPath(); ctx.arc(cx, oy, R - 1.5, Math.PI * 0.08, Math.PI * 0.5); ctx.stroke();
+    // specular highlight
+    const spec = ctx.createRadialGradient(cx - R * 0.4, oy - R * 0.52, 2, cx - R * 0.4, oy - R * 0.52, R * 0.5);
+    spec.addColorStop(0, 'rgba(255,255,255,.95)'); spec.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = spec;
+    ctx.beginPath(); ctx.ellipse(cx - R * 0.4, oy - R * 0.52, R * 0.34, R * 0.2, -0.6, 0, Math.PI * 2); ctx.fill();
+    ring(true);
+  }
+  function frame(t) {
+    tiltX += (wantX - tiltX) * 0.06;
+    tiltY += (wantY - tiltY) * 0.06;
+    drawPlugOrb(t);
+    if (visible && !document.hidden) raf = requestAnimationFrame(frame);
+    else raf = 0;
+  }
+  function play() { if (!raf && !reducedMotion && visible && !document.hidden) raf = requestAnimationFrame(frame); }
+  if (fine && !reducedMotion) {
+    // Tilt only: the orb and dashboard lean a few degrees toward the
+    // cursor. No light follows the cursor and clicks do nothing.
+    addEventListener('pointermove', (e) => {
+      wantY = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
+      wantX = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2));
+      const dash = document.getElementById('dash');
+      if (dash && scrollY < innerHeight) {
+        dash.style.transform = 'perspective(1200px) rotateY(' + (wantY * 2.2).toFixed(2) +
+          'deg) rotateX(' + (-wantX * 1.6).toFixed(2) + 'deg)';
+      }
+    }, { passive: true });
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((es) => { visible = es[0].isIntersecting; play(); }).observe(canvas);
+  }
+  document.addEventListener('visibilitychange', play);
+  addEventListener('resize', resize);
+  resize(); play();
 })();
 
 /* Decrypt scramble — text only, never diagrams or data.
