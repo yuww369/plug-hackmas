@@ -215,10 +215,13 @@ function render(a) {
   }
   const f = a.forecast;
   $('forecastHint').innerHTML = a.transactionCount ? `<span class="bar">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
+  const lowSame = Math.abs(f.lowPoint.balance - f.projectedAtPayday) < 0.005;
   $('forecastFacts').innerHTML = a.transactionCount ? `
     <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>at payday, as-is</span></div>
     <div class="fact good"><b>${fmt(f.projectedPlugged)}</b><span>at payday, plugged</span></div>
-    <div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest point (${esc(f.lowPoint.date || '')})</span></div>` : '';
+    ${lowSame
+      ? `<div class="fact good"><b>+${fmt(f.projectedPlugged - f.projectedAtPayday)}</b><span>extra if you plug them</span></div>`
+      : `<div class="fact"><b>${fmt(f.lowPoint.balance)}</b><span>lowest point (${esc(f.lowPoint.date || '')})</span></div>`}` : '';
   drawChart(f.series || []);
 }
 
@@ -243,7 +246,7 @@ function drawChart(series) {
   const y = (v) => 14 + (h - 44) * (1 - (v - min + pad) / (max - min + pad * 2));
   ctx.strokeStyle = 'rgba(143,227,136,.4)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(w - 14, y(0)); ctx.stroke();
-  ctx.fillStyle = '#8fe388'; ctx.font = '11px Sometype, monospace';
+  ctx.fillStyle = '#f3ecd9'; ctx.font = '700 13px Sometype, monospace';
   ctx.fillText(fmt(max), 2, y(max) + 4);
   ctx.fillText(fmt(min), 2, y(min) + 4);
   const line = (key, color) => {
@@ -265,9 +268,9 @@ function drawChart(series) {
   pgrad.addColorStop(0, '#ffb02e'); pgrad.addColorStop(1, '#a6ff3e');
   line('plugged', pgrad);
   const last = series[series.length - 1];
-  ctx.font = '12px Sometype, monospace'; ctx.textAlign = 'right';
+  ctx.font = '700 14px Sometype, monospace'; ctx.textAlign = 'right';
   ctx.fillStyle = '#ffb02e'; ctx.fillText(fmt(last.plugged), w - 16, y(last.plugged) - 10);
-  ctx.fillStyle = '#8fe388'; ctx.fillText(fmt(last.balance), w - 16, y(last.balance) + 18);
+  ctx.fillStyle = '#f3ecd9'; ctx.fillText(fmt(last.balance), w - 16, y(last.balance) + 18);
   // payday marker at the end of the projection
   const px = x(series.length - 1), py = y(last.plugged);
   ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
@@ -275,7 +278,7 @@ function drawChart(series) {
   ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
   ctx.fillStyle = '#a6ff3e'; ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#a6ff3e'; ctx.font = '600 11px Sometype, monospace';
+  ctx.fillStyle = '#a6ff3e'; ctx.font = '700 13px Sometype, monospace';
   ctx.fillText('PAYDAY', w - 16, Math.max(14, py - 22));
   ctx.textAlign = 'left';
 }
@@ -293,6 +296,10 @@ async function refresh() { render(await api('/api/analysis')); }
 
 $('demoBtn').addEventListener('click', (e) => loadDemo(e.currentTarget));
 bindDemoButtons(document);
+$('receiptFile').addEventListener('change', (e) => {
+  const f = e.currentTarget.files[0];
+  $('receiptFileName').textContent = f ? f.name : 'No file chosen';
+});
 $('resetBtn').addEventListener('click', async () => {
   try {
     render(await api('/api/reset', { method: 'POST', body: '{}' }));

@@ -178,7 +178,11 @@
         <span class="hint dark" id="ingestHint" aria-live="polite"></span>
       </div>
       <label for="receiptFile">Receipt photo</label>
-      <input id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp">
+      <div class="file-row">
+        <label class="btn btn-alt" for="receiptFile">Choose receipt photo</label>
+        <span class="file-name" id="receiptFileName">No file chosen</span>
+        <input id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp">
+      </div>
       <div class="joined">
         <input id="receiptMerchant" type="text" maxlength="120" placeholder="Merchant" aria-label="Receipt merchant">
         <input id="receiptAmount" type="number" step="0.01" min="0" placeholder="Amount $" aria-label="Receipt amount in dollars">
@@ -201,8 +205,8 @@
 </main>
 
 <footer class="footer">
-  <p>PLUG by yuww369, on a Fly.io Sprite. Demo data is fictional. Nothing moves without your approval.
-    <button id="resetBtn" class="btn btn-alt btn-sm">Reset demo data</button></p>
+  <p>PLUG by yuww369, on a Fly.io Sprite. Demo data is fictional. Nothing moves without your approval.</p>
+  <div class="cta"><button id="resetBtn" class="btn btn-alt btn-sm">Reset demo data</button></div>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
