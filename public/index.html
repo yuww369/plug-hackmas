@@ -47,13 +47,13 @@
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <a class="pill pill-outline-dark pill-lg" href="#add">Use your own money</a>
       </div>
-      <p class="source-line" id="sourceLine">No data yet. Load the demo month, or paste your own transactions below.</p>
+      <p class="source-line" id="sourceLine" aria-live="polite">Loading your leaks…</p>
     </div>
 
-    <div class="dash reveal" aria-label="Money leak dashboard">
+    <div class="dash reveal is-loading" id="dash" aria-label="Money leak dashboard" aria-busy="true">
       <div class="dash-top">
         <span class="dash-title">Leak dashboard</span>
-        <span class="dash-chip" id="dashChip">Awaiting data</span>
+        <span class="dash-chip" id="dashChip">Loading your leaks…</span>
       </div>
       <div class="dash-main">
         <div class="gauge-wrap">
@@ -67,25 +67,25 @@
             <circle class="gauge-arc" id="gaugeArc" cx="80" cy="80" r="66"/>
           </svg>
           <div class="gauge-center">
-            <span class="gauge-num" id="leakNum">—</span>
+            <span class="gauge-num" id="leakNum">…</span>
             <span class="gauge-label">leaking / month</span>
           </div>
         </div>
         <div class="dash-stats" aria-live="polite">
-          <div class="dstat"><span class="dstat-num" id="yearNum">—</span><span class="dstat-label">leaking per year</span></div>
-          <div class="dstat"><span class="dstat-num accent" id="savedNum">$0</span><span class="dstat-label" id="savedLabel">plugged per month</span></div>
-          <div class="dstat"><span class="dstat-num" id="balanceNum">—</span><span class="dstat-label">balance today</span></div>
+          <div class="dstat"><span class="dstat-num" id="yearNum">…</span><span class="dstat-label">leaking per year</span></div>
+          <div class="dstat"><span class="dstat-num accent" id="savedNum">…</span><span class="dstat-label" id="savedLabel">plugged per month</span></div>
+          <div class="dstat"><span class="dstat-num" id="balanceNum">…</span><span class="dstat-label">balance today</span></div>
         </div>
       </div>
       <div class="progress-block">
-        <div class="progress-head"><span>Plugged vs leaking</span><span id="progressPct">0% plugged</span></div>
+        <div class="progress-head"><span>Plugged vs leaking</span><span id="progressPct">Loading…</span></div>
         <div class="progress" role="progressbar" aria-label="Share plugged" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
           <div class="progress-fill" id="progressFill"></div>
         </div>
       </div>
       <div class="cat-block">
         <p class="cat-title">Where it goes <span>top categories, last 30 days</span></p>
-        <div id="catBars" class="cat-bars"><p class="cat-empty">Load the demo month to see your spending shape.</p></div>
+        <div id="catBars" class="cat-bars"><p class="cat-empty">Loading your spending shape…</p></div>
       </div>
     </div>
   </div>

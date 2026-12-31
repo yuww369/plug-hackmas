@@ -19,7 +19,7 @@ function toast(msg) {
   requestAnimationFrame(() => t.classList.add('show'));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.classList.remove('show');
-    setTimeout(() => { t.hidden = true; }, 380); }, 4200);
+    setTimeout(() => { t.hidden = true; }, 380); }, 3200);
 }
 let demoInFlight = false;
 async function loadDemo(btn) {
@@ -116,10 +116,18 @@ function renderDashboard(a) {
     .forEach((f) => { f.style.width = f.dataset.w + '%'; }));
 }
 
+let firstRender = true;
 function render(a) {
   current = a;
+  const dash = $('dash');
+  if (dash) { dash.classList.remove('is-loading'); dash.setAttribute('aria-busy', 'false'); }
   if (a.briefing && a.transactionCount) { briefing = a.briefing; $('briefing').textContent = briefing; }
-  if (a.transactionCount) {
+  if (a.transactionCount && firstRender) {
+    // First paint: show the real numbers immediately, no $0 count-up flash.
+    [['leakNum', a.totalLeakingMonthly], ['yearNum', a.totalLeakingYearly],
+     ['balanceNum', a.forecast.balance], ['savedNum', a.savedMonthly]]
+      .forEach(([id, v]) => { shownNums[id] = v; $(id).textContent = fmt(v); });
+  } else if (a.transactionCount) {
     countUp('leakNum', a.totalLeakingMonthly);
     countUp('yearNum', a.totalLeakingYearly);
     countUp('balanceNum', a.forecast.balance);
@@ -127,7 +135,8 @@ function render(a) {
     $('leakNum').textContent = '—'; $('yearNum').textContent = '—'; $('balanceNum').textContent = '—';
     shownNums.leakNum = 0; shownNums.yearNum = 0; shownNums.balanceNum = 0;
   }
-  countUp('savedNum', a.savedMonthly);
+  if (!firstRender || !a.transactionCount) countUp('savedNum', a.savedMonthly);
+  firstRender = false;
   $('savedLabel').textContent = a.savedMonthly > 0
     ? `plugged per month · ${fmt(a.savedMonthly * 12)} a year back`
     : 'plugged per month';
@@ -410,7 +419,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => { if (current) drawChart(current.forecast.series || []); }, 120);
 });
-loadStatus().then(refresh).catch((e) => { $('sourceLine').textContent = 'Could not reach PLUG: ' + e.message; });
+Promise.all([loadStatus(), refresh()]).catch((e) => { $('sourceLine').textContent = 'Could not reach PLUG: ' + e.message; const d=$('dash'); if(d){d.classList.remove('is-loading');d.setAttribute('aria-busy','false');} });
 
 /* Reveal on scroll */
 const revealIO = ('IntersectionObserver' in window && !reducedMotion)
@@ -446,9 +455,9 @@ document.querySelectorAll('.reveal').forEach((el) => {
         const i = r * cols + c;
         const tone = (i * 31) % 11;
         if (tone > 6) continue;
-        t.fillStyle = tone === 0 ? 'rgba(166,255,62,.13)'
-          : tone === 1 ? 'rgba(255,176,46,.10)'
-          : 'rgba(46,107,74,.30)';
+        t.fillStyle = tone === 0 ? 'rgba(166,255,62,.09)'
+          : tone === 1 ? 'rgba(255,176,46,.07)'
+          : 'rgba(46,107,74,.17)';
         t.fillText(GLYPHS[(i * 7 + r * 13) % GLYPHS.length], c * SIZE + 4, r * SIZE + 3);
       }
     }
@@ -519,7 +528,7 @@ function chatAdd(text, who) {
   div.className = 'chat-msg ' + who;
   div.textContent = text;
   log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
+  requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   return div;
 }
 function chatChips(list) {
@@ -540,7 +549,7 @@ async function sendChat(text) {
   const thinking = chatAdd('Checking your leaks…', 'agent');
   try {
     const r = await api('/api/agent', { method: 'POST', body: JSON.stringify({ text: q }) });
-    if (thinking) thinking.textContent = r.answer;
+    if (thinking) { thinking.textContent = r.answer; const log=$('chatLog'); requestAnimationFrame(()=>{ log.scrollTop = log.scrollHeight; }); }
     if (r.label && $('agentLabel')) $('agentLabel').textContent = r.label;
     chatChips(r.suggestions);
     if (r.proposal) {
