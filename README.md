@@ -82,7 +82,7 @@ DEMO to LIVE. Create the nightly Sprite automation:
 
 ## Demo video
 
-[Watch the 65-second demo video](demo-output/plug-demo-video.mp4) — load demo
+[Watch the 65-second demo video](https://plug-cao76.sprites.app/demo-video.mp4) — load demo
 month, leaks with evidence, agent chat preparing an approval, scheduled
 patrol status, and the live Box/Pinecone/Deepgram connectors.
 

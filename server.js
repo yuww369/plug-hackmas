@@ -832,7 +832,7 @@ async function handle(req, res, p) {
     const FONT_FILES = { '/fonts/jersey10.woff2': 'jersey10.woff2',
       '/fonts/sometype-400.woff2': 'sometype-400.woff2',
       '/fonts/sometype-700.woff2': 'sometype-700.woff2' };
-    const isStatic = p === '/' || p === '/index.html' || p === '/style.css' || p === '/app.js' || FONT_FILES[p];
+    const isStatic = p === '/' || p === '/index.html' || p === '/style.css' || p === '/app.js' || p === '/demo-video.mp4' || FONT_FILES[p];
     if (isStatic && req.method !== 'GET' && req.method !== 'HEAD') {
       return send(res, 405, { error: 'method not allowed — use GET' });
     }
@@ -845,6 +845,7 @@ async function handle(req, res, p) {
     }
     if (p === '/style.css') return staticFile(path.join(PUBLIC, 'style.css'), 'text/css');
     if (p === '/app.js') return staticFile(path.join(PUBLIC, 'app.js'), 'text/javascript');
+    if (p === '/demo-video.mp4') return staticFile(path.join(PUBLIC, 'demo-video.mp4'), 'video/mp4');
     if (FONT_FILES[p]) {
       // Fonts never change under the same name: cache hard, saves a round
       // trip on every visit (HTML/CSS/JS stay no-store so reskins land).
