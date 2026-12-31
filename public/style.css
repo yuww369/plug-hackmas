@@ -86,7 +86,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
   padding:96px var(--pad) clamp(40px,6vh,64px)}
 .hero-side{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
 .hero-orb{position:relative;z-index:1;pointer-events:none;flex:0 0 auto;align-self:center;
-  width:min(300px,72vw);aspect-ratio:1;margin:-24px auto 2px;
+  width:min(300px,72vw);aspect-ratio:1;margin:-56px auto 34px;
   filter:drop-shadow(0 30px 44px rgba(0,0,0,.45))}
 .hero-side .dash{width:100%}
 .hero-copy,.dash{position:relative;z-index:1}
@@ -314,7 +314,7 @@ input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;overflow:hid
 .decrypting{overflow-wrap:normal;word-break:normal}
 
 @media(max-width:1100px){
-  .hero-orb{width:min(270px,68vw);margin:-22px auto 0}
+  .hero-orb{width:min(270px,68vw);margin:-52px auto 30px}
   .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:104px}
   .hero-side{max-width:44rem;margin:0 auto}
   .dash{max-width:44rem}
@@ -339,7 +339,7 @@ input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;overflow:hid
   .toast{right:14px;bottom:14px;max-width:min(84vw,300px)}
 }
 @media(max-width:390px){
-  .hero-orb{width:min(240px,68vw);margin:-18px auto -2px}
+  .hero-orb{width:min(240px,68vw);margin:-34px auto 14px}
 .hero h1{font-size:clamp(3.2rem,17vw,4.4rem)}
   .band h2{font-size:clamp(2.7rem,14vw,3.6rem)}
   .dash-num{font-size:clamp(4.6rem,24vw,6rem)}
