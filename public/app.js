@@ -129,7 +129,7 @@ function render(a) {
   current = a;
   const dash = $('dash');
   if (dash) { dash.classList.remove('is-loading'); dash.setAttribute('aria-busy', 'false'); }
-  if (a.briefing && a.transactionCount) { briefing = a.briefing; $('briefing').textContent = briefing; }
+  if (a.briefing && a.transactionCount) { briefing = a.briefing; $('briefing').innerHTML = '<span>' + esc(briefing) + '</span>'; }
   if (a.transactionCount && firstRender) {
     // First paint: show the real numbers immediately, no $0 count-up flash.
     [['leakNum', a.totalLeakingMonthly], ['yearNum', a.totalLeakingYearly],
@@ -158,7 +158,7 @@ function render(a) {
 
   const wrap = $('leaks');
   if (!a.leaks.length) {
-    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p><span>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
+    wrap.innerHTML = '<div class="empty-card"><p class="empty-title">' + (a.transactionCount ? 'No leaks found' : 'Start here') + '</p><p><span>' + (a.transactionCount ? 'Nothing leaking in this data.' : 'Load the demo, or paste your own transactions.') + '</span></p>' + (a.transactionCount ? '' : '<p class="empty-example"><code>2026-12-03,StreamFlix,-15.49,streaming</code></p><button class="btn btn-main" data-demo>Load demo month</button> <a class="btn btn-alt" href="#add">Paste my transactions</a>') + '</div>';
     bindDemoButtons(wrap);
   } else {
     const maxMonthly = Math.max(...a.leaks.map((l) => l.monthly), 1);
@@ -176,7 +176,7 @@ function render(a) {
             <p class="card-label">Proof</p>
             <div class="evidence">${esc(l.evidence)}</div>
             <p class="card-label">Fix</p>
-            <p class="rec">${esc(l.recommendation)}</p>
+            <p class="rec"><span>${esc(l.recommendation)}</span></p>
             <details><summary>Ready message: ${esc(l.action.label)}</summary><div class="draft">${esc(l.action.draft)}</div></details>
           </div>
           <div class="leak-side">
@@ -204,7 +204,7 @@ function render(a) {
           render(r.analysis);
           toast(`Decision saved to memory (${r.memory.mode}). ` +
             (btn.dataset.decide === 'approved' ? 'Leak plugged — total saved updated.' : 'PLUG will not nag about this one again.'));
-        } catch (e) { $('leakHint').textContent = e.message; busy(btn, false); }
+        } catch (e) { $('leakHint').innerHTML = '<span class="strip amber">' + esc(e.message) + '</span>'; busy(btn, false); }
       });
     });
   }
@@ -214,7 +214,7 @@ function render(a) {
       (a.patrol.lastAt ? ' · last ' + new Date(a.patrol.lastAt).toUTCString() : '');
   }
   const f = a.forecast;
-  $('forecastHint').textContent = a.transactionCount ? `Payday ${f.nextPayday} · ${f.daysToPayday} days away` : '';
+  $('forecastHint').innerHTML = a.transactionCount ? `<span class="strip amber">Payday ${esc(f.nextPayday)} · ${f.daysToPayday} days away</span>` : '';
   const lowSame = Math.abs(f.lowPoint.balance - f.projectedAtPayday) < 0.005;
   $('forecastFacts').innerHTML = a.transactionCount ? `
     <div class="fact"><b>${fmt(f.projectedAtPayday)}</b><span>at payday, as-is</span></div>
@@ -235,7 +235,7 @@ function drawChart(series) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
   if (!series.length) {
-    ctx.fillStyle = '#d8e6c3'; ctx.font = '14px Inter, system-ui, sans-serif';
+    ctx.fillStyle = '#d8e6c3'; ctx.font = '14px Sometype, monospace';
     ctx.fillText('Load data first.', 12, 30);
     return;
   }
@@ -247,7 +247,7 @@ function drawChart(series) {
   const y = (v) => 14 + (h - 44) * (1 - (v - min + pad) / (max - min + pad * 2));
   ctx.strokeStyle = 'rgba(143,227,136,.4)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(72, y(0)); ctx.lineTo(plotRight, y(0)); ctx.stroke();
-  ctx.fillStyle = '#f3ecd9'; ctx.font = '600 13px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#f3ecd9'; ctx.font = '700 13px Sometype, monospace';
   ctx.fillText(fmt(max), 2, y(max) + 4);
   ctx.fillText(fmt(min), 2, y(min) + 4);
   const line = (key, color, width, dash) => {
@@ -258,8 +258,8 @@ function drawChart(series) {
   };
   // area fill under the plugged line
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(166,255,62,.18)');
-  grad.addColorStop(0.55, 'rgba(255,176,46,.08)');
+  grad.addColorStop(0, 'rgba(166,255,62,.45)');
+  grad.addColorStop(0.55, 'rgba(255,176,46,.22)');
   grad.addColorStop(1, 'rgba(255,176,46,0)');
   ctx.beginPath();
   series.forEach((s, i) => { const px = x(i), py = y(s.plugged); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
@@ -276,7 +276,7 @@ line('plugged', '#a6ff3e', 3.5);
   let yPlug = Math.max(18, y(last.plugged));
   let yBal = Math.min(h - 36, y(last.balance));
   if (yBal - yPlug < 22) { const mid = (yPlug + yBal) / 2; yPlug = mid - 11; yBal = mid + 11; }
-  ctx.font = '700 14px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.font = '700 14px Sometype, monospace'; ctx.textAlign = 'left';
   ctx.fillStyle = '#a6ff3e'; ctx.fillText(fmt(last.plugged), plotRight + 10, yPlug + 5);
   ctx.fillStyle = '#f3ecd9'; ctx.fillText(fmt(last.balance), plotRight + 10, yBal + 5);
   // payday marker at the end of the projection
@@ -286,14 +286,14 @@ line('plugged', '#a6ff3e', 3.5);
   ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
   ctx.fillStyle = '#a6ff3e'; ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ffb02e'; ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffb02e'; ctx.font = '700 13px Sometype, monospace'; ctx.textAlign = 'right';
   ctx.fillText('PAYDAY', plotRight - 8, 20);
   ctx.textAlign = 'left';
 }
 
 async function loadStatus() {
   const s = await api('/api/status');
-  $('zeroKey').textContent = s.zeroKey;
+  $('zeroKey').innerHTML = '<span class="strip">' + esc(s.zeroKey) + '</span>';
   $('connectors').innerHTML = s.connectors.map((c) => `
     <li class="reveal in"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role)}</span>
     <span class="status-pill ${c.status}">${c.status.toUpperCase()}</span></li>`).join('');
@@ -311,7 +311,7 @@ $('receiptFile').addEventListener('change', (e) => {
 $('resetBtn').addEventListener('click', async () => {
   try {
     render(await api('/api/reset', { method: 'POST', body: '{}' }));
-    $('briefing').textContent = 'Reset. Load the demo to start again.';
+    $('briefing').innerHTML = '<span>Reset. Load the demo to start again.</span>';
     $('answer').textContent = '';
     toast('Demo data reset.');
   } catch (err) { toast(err.message); }
@@ -319,7 +319,7 @@ $('resetBtn').addEventListener('click', async () => {
 async function runPatrol(announce = true) {
   const r = await api('/api/patrol', { method: 'POST', body: '{}' });
   briefing = r.patrol.briefing;
-  $('briefing').textContent = briefing;
+  $('briefing').innerHTML = '<span>' + esc(briefing) + '</span>';
   render(r.analysis);
   if (announce) $('briefing').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
   return r;
@@ -472,17 +472,17 @@ document.querySelectorAll('.reveal').forEach((el) => {
       for (let c = 0; c < cols; c++) {
         const h = hash(c, r);
         const x = c * CELL_W, y = r * CELL_H;
-        if (h % 631 === 0) { // scattered pixel bit, lime or amber
+        if (h % 149 === 0) { // scattered pixel bit, lime or amber
           t.fillStyle = (h >> 8) % 3
-            ? 'rgba(166,255,62,.28)' : 'rgba(255,176,46,.24)';
+            ? 'rgba(166,255,62,.72)' : 'rgba(255,176,46,.66)';
           t.fillRect(x + 5, y + 6, 5, 5);
           continue;
         }
         const tone = h % 100;
-        const alpha = 0.045 + ((h >> 7) % 10) / 100; // .045-.135, quiet texture
-        t.fillStyle = tone < 2 ? `rgba(166,255,62,${alpha * 0.9})`
-          : tone < 3 ? `rgba(255,176,46,${alpha * 0.8})`
-          : tone < 5 ? `rgba(243,236,217,${alpha * 0.7})`
+        const alpha = 0.20 + ((h >> 7) % 24) / 100; // .20-.43, faint through glass
+        t.fillStyle = tone < 4 ? `rgba(166,255,62,${alpha * 0.9})`
+          : tone < 7 ? `rgba(255,176,46,${alpha * 0.8})`
+          : tone < 11 ? `rgba(243,236,217,${alpha * 0.7})`
           : `rgba(96,182,124,${alpha})`;
         t.fillText(GLYPHS[h % GLYPHS.length], x + 2, y + 2);
       }
@@ -498,7 +498,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
   /* Cursor light: a very faint radial brightening of the glyph wall
      around the pointer, like a soft lamp held over ciphertext. No ring,
      no dot, no click effect, no trail. Radius 130px, a plateau of
-     alpha 0.08 out to ~58%, then a feathered fade to nothing, so the
+     alpha 0.14 out to ~58%, then a feathered fade to nothing, so the
      glyphs near the cursor read slightly brighter and nothing else
      changes. Mouse/pen only; touch never triggers it. */
   let cursor = null; // {x, y} in viewport coords, null when pointer is away
@@ -507,8 +507,8 @@ document.querySelectorAll('.reveal').forEach((el) => {
     if (!cursor) return;
     const R = 130;
     const glow = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, R);
-    glow.addColorStop(0, 'rgba(190,255,140,0.08)');
-    glow.addColorStop(0.58, 'rgba(190,255,140,0.08)');
+    glow.addColorStop(0, 'rgba(190,255,140,0.14)');
+    glow.addColorStop(0.58, 'rgba(190,255,140,0.14)');
     glow.addColorStop(1, 'rgba(190,255,140,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(cursor.x - R, cursor.y - R, R * 2, R * 2);
