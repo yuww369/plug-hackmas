@@ -466,16 +466,16 @@ document.querySelectorAll('.reveal').forEach((el) => {
         const x = c * CELL_W, y = r * CELL_H;
         if (h % 149 === 0) { // scattered pixel bit, lime or amber
           t.fillStyle = (h >> 8) % 3
-            ? 'rgba(166,255,62,.55)' : 'rgba(255,176,46,.5)';
+            ? 'rgba(166,255,62,.72)' : 'rgba(255,176,46,.66)';
           t.fillRect(x + 5, y + 6, 5, 5);
           continue;
         }
         const tone = h % 100;
-        const alpha = 0.16 + ((h >> 7) % 24) / 100; // .16-.39, dim wall
-        t.fillStyle = tone < 4 ? `rgba(166,255,62,${alpha * 0.75})`
-          : tone < 7 ? `rgba(255,176,46,${alpha * 0.65})`
-          : tone < 11 ? `rgba(243,236,217,${alpha * 0.55})`
-          : `rgba(82,158,108,${alpha})`;
+        const alpha = 0.24 + ((h >> 7) % 28) / 100; // .24-.51, reads through glass
+        t.fillStyle = tone < 4 ? `rgba(166,255,62,${alpha * 0.9})`
+          : tone < 7 ? `rgba(255,176,46,${alpha * 0.8})`
+          : tone < 11 ? `rgba(243,236,217,${alpha * 0.7})`
+          : `rgba(96,182,124,${alpha})`;
         t.fillText(GLYPHS[h % GLYPHS.length], x + 2, y + 2);
       }
     }
@@ -504,7 +504,7 @@ document.querySelectorAll('.reveal').forEach((el) => {
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
       const age = now - rp.t0;
-      const life = reducedMotion ? 420 : 1500;
+      const life = reducedMotion ? 420 : 1600;
       if (age > life) { ripples.splice(i, 1); continue; }
       const k = age / life;
       if (reducedMotion) {
@@ -518,22 +518,23 @@ document.querySelectorAll('.reveal').forEach((el) => {
         continue;
       }
       // Envelope rises gently, holds, then dissolves — never a hard cut.
-      const env = smooth(0, 0.16, k) * (1 - smooth(0.52, 1, k));
+      const env = smooth(0, 0.08, k) * (1 - smooth(0.55, 1, k));
       if (env <= 0.003) continue;
       // Wavefront decelerates as it spreads, like light through water.
-      const radius = 16 + 248 * (1 - Math.pow(1 - k, 4));
-      const sigma = 30 + 46 * k; // band widens and softens as it travels
+      const radius = 20 + 380 * (1 - Math.pow(1 - k, 3));
+      const sigma = 38 + 56 * k; // band widens and softens as it travels
       // Faint core glow under the wave, falling off smoothly.
       const glowR = radius * 0.9;
       const glow = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, glowR);
-      glow.addColorStop(0, `rgba(166,255,62,${0.055 * env})`);
-      glow.addColorStop(0.7, `rgba(166,255,62,${0.02 * env})`);
+      glow.addColorStop(0, `rgba(166,255,62,${0.17 * env})`);
+      glow.addColorStop(0.55, `rgba(166,255,62,${0.08 * env})`);
+      glow.addColorStop(0.85, `rgba(255,176,46,${0.035 * env})`);
       glow.addColorStop(1, 'rgba(166,255,62,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(rp.x - glowR, rp.y - glowR, glowR * 2, glowR * 2);
       // The wall's own glyphs light up as the front passes — same
       // characters, same cells, just brighter — then settle back.
-      const reach = radius + sigma * 2.2;
+      const reach = radius + sigma * 2.4;
       const c0 = Math.max(0, Math.floor((rp.x - reach) / CELL_W));
       const c1 = Math.min(Math.ceil(innerWidth / CELL_W), Math.ceil((rp.x + reach) / CELL_W));
       const r0 = Math.max(0, Math.floor((rp.y - reach) / CELL_H));
@@ -545,24 +546,35 @@ document.querySelectorAll('.reveal').forEach((el) => {
           const gx = c * CELL_W + CELL_W / 2, gy = r * CELL_H + CELL_H / 2;
           const d = Math.hypot(gx - rp.x, gy - rp.y);
           const band = d - radius;
-          // Gaussian falloff around the front plus a whisper of wake inside.
+          // Bright front, a softer echo behind it, and a lit wake inside.
           let strength = Math.exp(-(band * band) / (2 * sigma * sigma));
-          if (d < radius) strength += 0.10 * Math.exp(-d / (radius * 0.55));
+          const echo = d - radius * 0.58;
+          strength += 0.38 * Math.exp(-(echo * echo) / (2 * sigma * sigma));
+          if (d < radius) strength += 0.24 * Math.exp(-d / (radius * 0.55));
           strength *= env;
-          if (strength < 0.02) continue;
+          if (strength < 0.015) continue;
           const h = hash(c, tr);
           if (h % 149 === 0) { // pixel bit in the wall catches the light
-            ctx.fillStyle = `rgba(255,214,120,${0.65 * strength})`;
+            ctx.fillStyle = `rgba(255,214,120,${Math.min(1, strength)})`;
             ctx.fillRect(c * CELL_W + 5, r * CELL_H + 6, 5, 5);
             continue;
           }
           const warm = (h >> 5) % 9 === 0; // a few amber glyphs, mostly lime
           ctx.fillStyle = warm
-            ? `rgba(255,190,84,${0.62 * strength})`
-            : `rgba(190,255,120,${0.58 * strength})`;
+            ? `rgba(255,196,92,${Math.min(1, 1.05 * strength)})`
+            : `rgba(196,255,128,${Math.min(1, 0.98 * strength)})`;
           ctx.fillText(GLYPHS[h % GLYPHS.length], c * CELL_W + 2, r * CELL_H + 2);
         }
       }
+      // Soft luminous rim riding the front, dissolving as it spreads.
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(196,255,128,${0.34 * env * (1 - k * 0.7)})`;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(166,255,62,.8)';
+      ctx.shadowBlur = 18 * env;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
     }
   }
   function draw(now) {
