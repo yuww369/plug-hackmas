@@ -15,7 +15,7 @@ agree. Nothing moves without approval.
 **Synthetic eval:** 100/100 passed, 0 false positives (20 hand-written cases plus 80 generated parameter variations, breakdown by category at the eval endpoint). Live result:
 https://plug-cao76.sprites.app/api/eval
 
-**Tests:** 80 passed, 0 failed (`node test/smoke.js`).
+**Tests:** 85 passed, 0 failed (`node test/smoke.js`).
 
 **Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.**
 
@@ -46,8 +46,8 @@ CPU-only Sprite.
 - **Approval actions**: negotiation and dispute drafts, cancellation
   messages, habit caps. You approve or reject; PLUG remembers and never nags
   about a rejected leak again.
-- **Memory that learns**: decisions and plugged leaks are stored (Pinecone
-  when the connector is live, labelled local fallback otherwise), with a
+- **Memory that learns**: decisions and plugged leaks are stored (isolated Pinecone
+  session namespace when the connector is live, labelled local fallback otherwise), with a
   running total of money saved.
 - **Agent chat**: talk to PLUG in the UI. Ask for your biggest leak, total
   leaking, payday forecast, or "plug next" and PLUG answers from your live
@@ -78,6 +78,13 @@ CPU-only Sprite.
   and no approval is executed. Try the fake invoice trap in the Judge path.
 - **Human approval:** every plug, archive, and external draft waits for
   explicit approval. Nothing moves alone.
+- **Isolated visitor sessions:** every visitor gets their own demo copy in
+  an HttpOnly cookie session, no signup. Approvals, resets, patrols,
+  ingest, receipts, and agent context change only that copy, never another
+  visitor or the shared scheduled-patrol state. Idle sessions expire after
+  two hours and the next visit starts from a fresh demo. The scheduled
+  patrol is trusted only from loopback inside the Sprite, so a public
+  visitor cannot spoof it.
 - **Cost cap and rate limits:** LLM daily call cap with usage, plus rate
   limits (agent 120/min, patrol 60/min, heavy 300/min), all exposed in
   `GET /api/status` under `security` and `limits`, and shown on the page.
@@ -141,14 +148,14 @@ and next patrol, eval score, rate limits, LLM daily cost cap and usage,
 and reset instructions. Public demo limits: 20,000 stored transactions,
 10,000 ingest lines per paste, agent 120 requests per minute, patrol
 60 requests per minute, heavy ingest, receipt, and archive requests
-300 per minute. Reset demo data from the Judge path section, the footer,
-or `POST /api/reset`.
+300 per minute. Reset only your own isolated demo copy from the Judge path section, the
+footer, or `POST /api/reset`.
 
 ## Run it
 
 ```sh
 node server.js          # http://localhost:8080
-npm test                # smoke tests: engine, forecast, approval, agent chat, patrol, judge, eval, artifacts (79 checks)
+npm test                # smoke tests: engine, forecast, approval, agent chat, patrol, judge, eval, artifacts, session isolation (85 checks)
 ```
 
 Click **Load demo month** for a realistic three-month household dataset, or

@@ -190,29 +190,48 @@ async function httpTests() {
       GEMINI_GATEWAY_URL: 'http://127.0.0.1:' + mock.address().port },
   });
   const base = `http://127.0.0.1:${port}`;
+  const makeClient = () => {
+    let cookie = '';
+    const client = async (url, opts = {}) => {
+      const r = await fetch(url, { ...opts,
+        headers: { ...(opts.headers || {}), ...(cookie ? { Cookie: cookie } : {}) } });
+      const setCookie = r.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(';')[0];
+      client.cookie = cookie;
+      client.lastSetCookie = setCookie || '';
+      return r;
+    };
+    client.cookie = '';
+    client.lastSetCookie = '';
+    return client;
+  };
+  const mainFetch = makeClient();
   const wait = async () => {
     for (let i = 0; i < 40; i++) {
-      try { const r = await fetch(base + '/api/status'); if (r.ok) return; } catch (_) {}
+      try { const r = await mainFetch(base + '/api/status'); if (r.ok) return; } catch (_) {}
       await new Promise((r) => setTimeout(r, 250));
     }
     throw new Error('server did not start');
   };
   try {
     await wait();
-    const status = await (await fetch(base + '/api/status')).json();
+    const status = await (await mainFetch(base + '/api/status')).json();
     check('status honest DEMO without connectors', () => {
       assert.strictEqual(status.app, 'PLUG');
       assert.strictEqual(status.author, 'yuww369');
       assert(status.connectors.length === 1 && status.connectors[0].name === 'gemini' && status.connectors[0].status === 'live');
       assert(/No API key/.test(status.zeroKey));
+      assert(/isolated demo copy/.test(status.security.sessionIsolation));
+      assert.strictEqual(status.transactionCount, 90);
+      assert(/plug_session=/.test(mainFetch.lastSetCookie) && /HttpOnly/.test(mainFetch.lastSetCookie) && /SameSite=Lax/.test(mainFetch.lastSetCookie));
     });
-    const demo = await (await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' })).json();
+    const demo = await (await mainFetch(base + '/api/demo/load', { method: 'POST', body: '{}' })).json();
     check('demo load returns leaks + forecast', () => {
       assert(demo.leaks.length >= 8);
       assert(demo.forecast.nextPayday);
     });
     const top = demo.leaks[0];
-    const decision = await (await fetch(`${base}/api/leaks/${top.id}/decision`, {
+    const decision = await (await mainFetch(`${base}/api/leaks/${top.id}/decision`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ decision: 'approved' }),
     })).json();
@@ -221,20 +240,20 @@ async function httpTests() {
       assert(decision.analysis.totalLeakingMonthly < demo.totalLeakingMonthly);
       assert.strictEqual(decision.memory.mode, 'demo');
     });
-    const patrol = await (await fetch(base + '/api/patrol', { method: 'POST', body: '{}' })).json();
+    const patrol = await (await mainFetch(base + '/api/patrol', { method: 'POST', body: '{}' })).json();
     check('night patrol briefing mentions leaking total', () => {
       assert(/leaking \$/.test(patrol.patrol.briefing));
     });
-    const ask = await (await fetch(base + '/api/ask', {
+    const ask = await (await mainFetch(base + '/api/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'Where did my money go?' }),
     })).json();
     check('ask answers with categories', () => assert(/biggest categories/.test(ask.answer)));
-    const noConfirm = await fetch(base + '/api/archive', {
+    const noConfirm = await mainFetch(base + '/api/archive', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
     check('archive refuses without approval', () => assert.strictEqual(noConfirm.status, 400));
-    const archive = await (await fetch(base + '/api/archive', {
+    const archive = await (await mainFetch(base + '/api/archive', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: true }),
     })).json();
@@ -242,26 +261,26 @@ async function httpTests() {
       assert.strictEqual(archive.mode, 'demo');
       assert(/Box connector not live/.test(archive.detail));
     });
-    const home = await (await fetch(base + '/')).text();
+    const home = await (await mainFetch(base + '/')).text();
     check('homepage serves PLUG UI', () => assert(/Load demo month/.test(home)));
     // --- QA regressions ---
-    const badAmount = await fetch(base + '/api/receipt', { method: 'POST',
+    const badAmount = await mainFetch(base + '/api/receipt', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ merchant: 'Y', amount: 'abc' }) });
     check('receipt non-numeric amount rejected (no NaN poison)', () => assert.strictEqual(badAmount.status, 400));
-    const emptyReceipt = await fetch(base + '/api/receipt', { method: 'POST',
+    const emptyReceipt = await mainFetch(base + '/api/receipt', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: '{}' });
     check('empty receipt rejected', () => assert.strictEqual(emptyReceipt.status, 400));
-    const wrongMethod = await fetch(base + '/api/demo/load');
+    const wrongMethod = await mainFetch(base + '/api/demo/load');
     check('wrong method on POST route is 405', () => assert.strictEqual(wrongMethod.status, 405));
-    const wrongMethod2 = await fetch(base + '/api/status', { method: 'DELETE' });
+    const wrongMethod2 = await mainFetch(base + '/api/status', { method: 'DELETE' });
     check('wrong method on GET route is 405', () => assert.strictEqual(wrongMethod2.status, 405));
-    const oversize = await fetch(base + '/api/ingest', { method: 'POST',
+    const oversize = await mainFetch(base + '/api/ingest', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'x'.repeat(13e6) }) });
     check('oversize ingest is 413, not a dropped connection', () => assert.strictEqual(oversize.status, 413));
-    await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
-    const decide = (decision) => fetch(`${base}/api/leaks/${top.id}/decision`, {
+    await mainFetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
+    const decide = (decision) => mainFetch(`${base}/api/leaks/${top.id}/decision`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ decision }) }).then((r) => r.json());
     await decide('approved');
@@ -272,8 +291,8 @@ async function httpTests() {
       assert.strictEqual(re.analysis.savedMonthly, top.monthly);
       assert.strictEqual(re.analysis.savedTotal, top.monthly);
     });
-    await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
-    const emptyAsk = await (await fetch(base + '/api/ask', { method: 'POST',
+    await mainFetch(base + '/api/reset', { method: 'POST', body: '{}' });
+    const emptyAsk = await (await mainFetch(base + '/api/ask', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'Where did my money go?' }) })).json();
     check('ask with no data answers gracefully', () => assert(/No spending/.test(emptyAsk.answer)));
@@ -282,24 +301,24 @@ async function httpTests() {
       assert.strictEqual(parseIngest('2026-12-01,Huge,-999999999999,other').length, 0);
       assert.strictEqual(parseIngest('2026-12-01,Normal,-99.99,other').length, 1);
     });
-    const garbageReceipt = await fetch(base + '/api/receipt', { method: 'POST',
+    const garbageReceipt = await mainFetch(base + '/api/receipt', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAA' }) });
     check('receipt with fake image bytes rejected', () => assert.strictEqual(garbageReceipt.status, 400));
-    const realPng = await fetch(base + '/api/receipt', { method: 'POST',
+    const realPng = await mainFetch(base + '/api/receipt', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=' }) });
     check('receipt with real PNG accepted', () => assert.strictEqual(realPng.status, 200));
-    const staticPost = await fetch(base + '/', { method: 'POST', body: '{}' });
+    const staticPost = await mainFetch(base + '/', { method: 'POST', body: '{}' });
     check('static route rejects POST with 405', () => assert.strictEqual(staticPost.status, 405));
-    const font = await fetch(base + '/fonts/jersey10.woff2');
+    const font = await mainFetch(base + '/fonts/jersey10.woff2');
     check('fonts served immutable-cached', () => {
       assert.strictEqual(font.status, 200);
       assert(/immutable/.test(font.headers.get('cache-control') || ''));
     });
     // --- Agent chat + scheduled patrol upgrade ---
-    await fetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
-    const agent = (text) => fetch(base + '/api/agent', { method: 'POST',
+    await mainFetch(base + '/api/demo/load', { method: 'POST', body: '{}' });
+    const agent = (text) => mainFetch(base + '/api/agent', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }) }).then((r) => r.json());
     const biggest = await agent('What is my biggest leak?');
@@ -332,7 +351,7 @@ async function httpTests() {
     const sched = await agent('When is the next patrol?');
     check('agent chat patrol schedule answers', () =>
       assert(/23:00 UTC/.test(sched.answer) && /Next patrol/.test(sched.answer)));
-    const agentH = (text, history) => fetch(base + '/api/agent', { method: 'POST',
+    const agentH = (text, history) => mainFetch(base + '/api/agent', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, history }) }).then((r) => r.json());
     const follow = await agentH('plug it', [
@@ -366,7 +385,7 @@ async function httpTests() {
       assert.strictEqual(nextPatrolAt('2026-12-31T06:00:00Z'), '2026-12-31T23:00:00.000Z');
       assert.strictEqual(nextPatrolAt('2026-12-31T23:30:00Z'), '2027-01-01T23:00:00.000Z');
     });
-    const schedPatrol = await (await fetch(base + '/api/patrol', { method: 'POST',
+    const schedPatrol = await (await mainFetch(base + '/api/patrol', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: 'scheduled' }) })).json();
     check('scheduled patrol records source + schedule info', () => {
@@ -375,25 +394,25 @@ async function httpTests() {
       assert(schedPatrol.patrolInfo.nextAt);
       assert.strictEqual(schedPatrol.analysis.patrol.lastSource, 'scheduled');
     });
-    const status2 = await (await fetch(base + '/api/status')).json();
+    const status2 = await (await mainFetch(base + '/api/status')).json();
     check('status exposes patrol schedule + agent mode', () => {
       assert.strictEqual(status2.patrol.cron, '0 23 * * *');
       assert.strictEqual(status2.agent.mode, 'llm-gemini');
     });
-    const evalRes = await (await fetch(base + '/api/eval')).json();
+    const evalRes = await (await mainFetch(base + '/api/eval')).json();
     check('eval endpoint publishes score and false positives', () => {
       assert.strictEqual(evalRes.score, '100/100');
       assert.strictEqual(evalRes.falsePositives, 0);
       assert.strictEqual(evalRes.cases.length, 100);
     });
-    const fake = await (await fetch(base + '/api/judge/fake-invoice', { method: 'POST', body: '{}' })).json();
+    const fake = await (await mainFetch(base + '/api/judge/fake-invoice', { method: 'POST', body: '{}' })).json();
     check('judge fake invoice endpoint refuses trap', () => {
       assert.strictEqual(fake.result.proven, false);
       assert(/synthetic invoice/.test(fake.mode));
     });
-    const cancelTxt = await (await fetch(base + '/api/artifacts/cancellation.txt')).text();
-    const icsTxt = await (await fetch(base + '/api/artifacts/reminders.ics')).text();
-    const reportTxt = await (await fetch(base + '/api/artifacts/savings-report.txt')).text();
+    const cancelTxt = await (await mainFetch(base + '/api/artifacts/cancellation.txt')).text();
+    const icsTxt = await (await mainFetch(base + '/api/artifacts/reminders.ics')).text();
+    const reportTxt = await (await mainFetch(base + '/api/artifacts/savings-report.txt')).text();
     check('artifact endpoints serve draft, ics, savings report', () => {
       assert(/cancellation draft/i.test(cancelTxt));
       assert(/BEGIN:VCALENDAR/.test(icsTxt));
@@ -409,7 +428,7 @@ async function httpTests() {
       assert.strictEqual(status2.eval.score, '100/100');
       assert(!JSON.stringify(status2).toLowerCase().includes('workos'));
     });
-    const home2 = await (await fetch(base + '/')).text();
+    const home2 = await (await mainFetch(base + '/')).text();
     check('homepage has agent chat panel', () =>
       assert(/Talk to PLUG/.test(home2) && /chatLog/.test(home2) && /patrolStatus/.test(home2)));
     check('homepage has judge path three checks, no signup', () =>
@@ -473,25 +492,25 @@ async function httpTests() {
         /needs your OK/.test(appJs) &&
         !/decision-help/.test(appJs) &&
         /updateGuide/.test(appJs)));
-    await fetch(base + '/api/reset', { method: 'POST', body: '{}' });
-    const emptyArchive = await fetch(base + '/api/archive', { method: 'POST',
+    await mainFetch(base + '/api/reset', { method: 'POST', body: '{}' });
+    const emptyArchive = await mainFetch(base + '/api/archive', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: true }) });
     check('archive with no data refused', () => assert.strictEqual(emptyArchive.status, 400));
     const css = fs.readFileSync(path.join(ROOT, 'public/style.css'), 'utf8');
     check('evidence block preserves newlines', () => assert(/\.evidence\{white-space:pre-wrap/.test(css)));
-    const nullBody = await fetch(base + '/api/ingest', { method: 'POST',
+    const nullBody = await mainFetch(base + '/api/ingest', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: 'null' });
     check('JSON null body is not a 500', () => assert(nullBody.status < 500));
-    const badJson = await fetch(base + '/api/ask', { method: 'POST',
+    const badJson = await mainFetch(base + '/api/ask', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: '{bad' });
     check('malformed JSON is 400', () => assert.strictEqual(badJson.status, 400));
-    const homeRes = await fetch(base + '/');
+    const homeRes = await mainFetch(base + '/');
     check('security headers present (CSP, frame deny)', () => {
       assert(/default-src 'self'/.test(homeRes.headers.get('content-security-policy') || ''));
       assert.strictEqual(homeRes.headers.get('x-frame-options'), 'DENY');
     });
-    const traversal = await fetch(base + '/..%2f..%2fserver.js');
+    const traversal = await mainFetch(base + '/..%2f..%2fserver.js');
     check('path traversal does not serve source', () => assert.strictEqual(traversal.status, 404));
     check('mobile leak actions stack (no clipped reject button)', () =>
       assert(/\.leak-actions\{display:flex;flex-direction:column/.test(css) && /\.leak-actions \.btn\{width:100%\}/.test(css)));
@@ -502,6 +521,78 @@ async function httpTests() {
         assert(moov > -1 && mdat > -1 && moov < mdat, f);
       }
     });
+
+    // --- Public demo session isolation: two visitors, no shared state ---
+    const clientA = makeClient();
+    const clientB = makeClient();
+    const analysisA0 = await (await clientA(base + '/api/analysis')).json();
+    const analysisB0 = await (await clientB(base + '/api/analysis')).json();
+    check('new visitors each get fresh isolated demo $304.97, 10 leaks', () => {
+      assert(clientA.cookie && clientB.cookie && clientA.cookie !== clientB.cookie);
+      for (const x of [analysisA0, analysisB0]) {
+        assert.strictEqual(x.totalLeakingMonthly, 304.97);
+        assert.strictEqual(x.leaks.length, 10);
+        assert.strictEqual(x.transactionCount, 90);
+        assert.strictEqual(x.savedMonthly, 0);
+      }
+    });
+    const topA = analysisA0.leaks[0];
+    await clientA(`${base}/api/leaks/${topA.id}/decision`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'approved' }) });
+    const ingestA = await (await clientA(base + '/api/ingest', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '2026-12-20,Isolation Probe,-12.34,other' }) })).json();
+    await clientA(base + '/api/patrol', { method: 'POST', body: '{}' });
+    const analysisB1 = await (await clientB(base + '/api/analysis')).json();
+    check('approval, ingest, patrol in session A do not touch session B', () => {
+      assert.strictEqual(ingestA.analysis.transactionCount, 91);
+      assert.strictEqual(analysisB1.totalLeakingMonthly, 304.97);
+      assert.strictEqual(analysisB1.savedMonthly, 0);
+      assert.strictEqual(analysisB1.transactionCount, 90);
+      assert.strictEqual(analysisB1.patrol.runs, 0);
+      assert.strictEqual(analysisB1.patrol.lastAt, null);
+    });
+    const fakeB = await (await clientB(base + '/api/judge/fake-invoice', { method: 'POST', body: '{}' })).json();
+    const artifactB = await (await clientB(base + '/api/artifacts/cancellation.txt')).text();
+    const agentB = await (await clientB(base + '/api/agent', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'How much am I leaking?' }) })).json();
+    check('judge trap, artifacts, agent stay inside session B', () => {
+      assert.strictEqual(fakeB.result.proven, false);
+      assert(/Blue Bottle Coffee/.test(artifactB));
+      assert(/\$304\.97 a month/.test(agentB.answer), agentB.answer);
+    });
+    await clientA(base + '/api/reset', { method: 'POST', body: '{}' });
+    const analysisAEmpty = await (await clientA(base + '/api/analysis')).json();
+    const analysisB2 = await (await clientB(base + '/api/analysis')).json();
+    check('reset in session A does not reset session B', () => {
+      assert.strictEqual(analysisAEmpty.transactionCount, 0);
+      assert.strictEqual(analysisB2.transactionCount, 90);
+      assert.strictEqual(analysisB2.totalLeakingMonthly, 304.97);
+    });
+    // Expired idle session auto-resets to a fresh demo copy.
+    const expiryPort = 18100;
+    const expiryChild = spawn('node', ['server.js'], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, PORT: String(expiryPort), PLUG_SESSION_TTL_MS: '1000' } });
+    try {
+      const expiryBase = `http://127.0.0.1:${expiryPort}`;
+      const expiryClient = makeClient();
+      for (let i = 0; i < 40; i++) {
+        try { const r = await expiryClient(expiryBase + '/api/status'); if (r.ok) break; } catch (_) {}
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await expiryClient(expiryBase + '/api/reset', { method: 'POST', body: '{}' });
+      const beforeExpiry = await (await expiryClient(expiryBase + '/api/analysis')).json();
+      await new Promise((r) => setTimeout(r, 1150));
+      const afterExpiry = await (await expiryClient(expiryBase + '/api/analysis')).json();
+      check('expired idle session auto-resets to fresh demo', () => {
+        assert.strictEqual(beforeExpiry.transactionCount, 0);
+        assert.strictEqual(afterExpiry.transactionCount, 90);
+        assert.strictEqual(afterExpiry.totalLeakingMonthly, 304.97);
+        assert.strictEqual(afterExpiry.leaks.length, 10);
+      });
+    } finally { expiryChild.kill(); }
   } finally {
     child.kill(); mock.close();
   }

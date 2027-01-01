@@ -385,7 +385,7 @@ async function loadStatus() {
       ' calls today.</span> <span class="strip amber">Rate limits: agent ' +
       esc(s.security.rateLimitPerMinute.agent) + '/min, patrol ' +
       esc(s.security.rateLimitPerMinute.patrol) + '/min, heavy ' +
-      esc(s.security.rateLimitPerMinute.heavy) + '/min.</span>';
+      esc(s.security.rateLimitPerMinute.heavy) + '/min.</span> <span class="strip">Your demo copy is isolated, idle sessions reset.</span>';
   }
   if (s.eval && $('judgeResult') && !$('judgeResult').dataset.touched) {
     $('judgeResult').innerHTML = '<b>Synthetic eval ' + esc(s.eval.score) + '</b>, ' +
