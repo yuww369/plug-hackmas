@@ -495,6 +495,13 @@ async function httpTests() {
     check('path traversal does not serve source', () => assert.strictEqual(traversal.status, 404));
     check('mobile leak actions stack (no clipped reject button)', () =>
       assert(/\.leak-actions\{display:flex;flex-direction:column/.test(css) && /\.leak-actions \.btn\{width:100%\}/.test(css)));
+    check('demo videos are faststart (moov before mdat, instant play)', () => {
+      for (const f of ['public/demo-video.mp4', 'public/walkthrough.mp4']) {
+        const head = fs.readFileSync(path.join(ROOT, f)).subarray(0, 200000);
+        const moov = head.indexOf('moov'), mdat = head.indexOf('mdat');
+        assert(moov > -1 && mdat > -1 && moov < mdat, f);
+      }
+    });
   } finally {
     child.kill(); mock.close();
   }

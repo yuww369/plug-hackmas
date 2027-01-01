@@ -4,7 +4,7 @@
 
 **Demo video (30s ad):** https://plug-cao76.sprites.app/demo-video.mp4?v=7
 
-**Judge walkthrough (90s):** https://plug-cao76.sprites.app/walkthrough.mp4?v=1
+**Judge walkthrough (90s):** https://plug-cao76.sprites.app/walkthrough.mp4?v=2
 
 **Judge path (2 min, no signup):** open the live demo, use the Judge path
 section. 1) Find a leak, open the biggest proof. 2) Fake invoice trap,
@@ -15,7 +15,7 @@ agree. Nothing moves without approval.
 **Synthetic eval:** 100/100 passed, 0 false positives (20 hand-written cases plus 80 generated parameter variations, breakdown by category at the eval endpoint). Live result:
 https://plug-cao76.sprites.app/api/eval
 
-**Tests:** 79 passed, 0 failed (`node test/smoke.js`).
+**Tests:** 80 passed, 0 failed (`node test/smoke.js`).
 
 **Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.**
 
@@ -170,7 +170,7 @@ PLUG orb finds $304.97 a month in leaks, proves each one, answers in chat,
 and plugs it with your approval, with Box, Pinecone, Deepgram, and Gemini
 connectors live.
 
-[Watch the 90-second judge walkthrough](https://plug-cao76.sprites.app/walkthrough.mp4?v=1):
+[Watch the 90-second judge walkthrough](https://plug-cao76.sprites.app/walkthrough.mp4?v=2):
 the Judge path end to end, find a leak with proof, the fake invoice trap
 refused, approval, artifacts, Sprite security, the 100-case eval, live
 connectors, and the nightly patrol.

@@ -1455,7 +1455,7 @@ async function handle(req, res, p) {
           rateLimitPerMinute: { all: 3000, heavy: 300, agent: 120, patrol: 60 },
           llmCostCap: llmBudget(),
         },
-        videos: { ad30s: '/demo-video.mp4?v=7', judgeWalkthrough90s: '/walkthrough.mp4?v=1' },
+        videos: { ad30s: '/demo-video.mp4?v=7', judgeWalkthrough90s: '/walkthrough.mp4?v=2' },
         connectors: connectorStatus(),
         zeroKey: 'No API key lives in this Sprite. Connector gateways attach keys outside the Sprite.',
         transactionCount: state.transactions.length, source: state.source,
