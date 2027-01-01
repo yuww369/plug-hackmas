@@ -25,8 +25,9 @@
   <div class="hero-copy reveal">
     <p class="tag">Personal money-leak guardian</p>
     <h1>Your money<br>is leaking.<br>PLUG finds it,<br>proves it, and<br><em>plugs it.</em></h1>
-    <p class="strips"><span class="strip">Forgotten subscriptions. Quiet price rises.</span><br>
-      <span class="strip amber">Small charges that add up.</span></p>
+    <p class="strips"><span class="strip">Not a deadline reminder.</span><br>
+      <span class="strip amber">Found. Proven by quote. Plugged only with your approval.</span><br>
+      <span class="strip">Numbers locked to the leak engine, never invented by the LLM.</span></p>
     <div class="cta">
       <button id="demoBtn" class="btn btn-main">Load demo month</button>
       <button id="patrolBtn" class="btn btn-alt">Run night patrol</button>
@@ -97,6 +98,8 @@
       <a class="btn btn-pale" href="/api/artifacts/cancellation.txt">Cancellation draft</a>
       <a class="btn btn-pale" href="/api/artifacts/reminders.ics">Calendar reminders (.ics)</a>
       <a class="btn btn-pale" href="/api/artifacts/savings-report.txt">Savings report</a>
+      <a class="btn btn-pale" href="/walkthrough.mp4?v=1">Judge walkthrough (90s)</a>
+      <a class="btn btn-pale" href="/demo-video.mp4?v=7">Ad video (30s)</a>
       <button class="btn btn-alt" data-reset>Reset demo data</button>
     </div>
   </section>
@@ -233,6 +236,15 @@
         <p class="hint" id="archiveHint" aria-live="polite"></p>
       </div>
     </div>
+  </section>
+
+  <section class="band" id="security" aria-labelledby="security-title">
+    <p class="tag">Sprite security, visible</p>
+    <h2 id="security-title">Keys outside.<br>Documents untrusted.<br>You approve.</h2>
+    <p class="strips"><span class="strip">No API key lives in this Sprite. Connector gateways attach keys outside it.</span><br>
+      <span class="strip amber">An instruction hidden in a document is blocked: not proven, no guess, no action.</span><br>
+      <span class="strip">Every plug, archive, and draft waits for human approval.</span></p>
+    <p class="strips" id="securityLine"><span class="strip">Cost cap and rate limits loading.</span></p>
   </section>
 
   <section class="band" id="proof" aria-labelledby="proof-title">

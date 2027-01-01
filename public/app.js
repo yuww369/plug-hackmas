@@ -379,6 +379,14 @@ async function loadStatus() {
       esc(s.health.checkedAt) + '</span> <span class="strip amber">Patrol last: ' +
       esc(s.patrol && s.patrol.lastAt ? s.patrol.lastAt : 'not run yet') + '</span>';
   }
+  if (s.security && $('securityLine')) {
+    $('securityLine').innerHTML = '<span class="strip">LLM cost cap ' +
+      esc(s.security.llmCostCap.calls) + '/' + esc(s.security.llmCostCap.cap) +
+      ' calls today.</span> <span class="strip amber">Rate limits: agent ' +
+      esc(s.security.rateLimitPerMinute.agent) + '/min, patrol ' +
+      esc(s.security.rateLimitPerMinute.patrol) + '/min, heavy ' +
+      esc(s.security.rateLimitPerMinute.heavy) + '/min.</span>';
+  }
   if (s.eval && $('judgeResult') && !$('judgeResult').dataset.touched) {
     $('judgeResult').innerHTML = '<b>Synthetic eval ' + esc(s.eval.score) + '</b>, ' +
       esc(s.eval.falsePositives) + ' false positives. ' + esc(s.eval.mode) +

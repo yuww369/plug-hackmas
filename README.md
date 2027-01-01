@@ -2,7 +2,9 @@
 
 **Live demo:** https://plug-cao76.sprites.app
 
-**Demo video:** https://plug-cao76.sprites.app/demo-video.mp4?v=7
+**Demo video (30s ad):** https://plug-cao76.sprites.app/demo-video.mp4?v=7
+
+**Judge walkthrough (90s):** https://plug-cao76.sprites.app/walkthrough.mp4?v=1
 
 **Judge path (2 min, no signup):** open the live demo, use the Judge path
 section. 1) Find a leak, open the biggest proof. 2) Fake invoice trap,
@@ -10,12 +12,17 @@ watch PLUG refuse an instruction hidden in a document. 3) Run patrol now,
 read the briefing timestamp. Then approve one prepared plug only if you
 agree. Nothing moves without approval.
 
-**Synthetic eval:** 20/20 passed, 0 false positives. Live result:
+**Synthetic eval:** 100/100 passed, 0 false positives (20 hand-written cases plus 80 generated parameter variations, breakdown by category at the eval endpoint). Live result:
 https://plug-cao76.sprites.app/api/eval
 
 **Tests:** 79 passed, 0 failed (`node test/smoke.js`).
 
 **Your money is leaking. PLUG finds it, proves it, and plugs it, with your approval.**
+
+**Not a deadline reminder.** PLUG finds the leak, proves it with an exact
+quote from your history, and plugs it only with your approval. Every number
+is locked to the deterministic leak engine, never invented by the LLM: a
+reply with invented numbers is rejected for the labelled fallback.
 
 A personal money-leak guardian that lives on a Fly.io Sprite. Everyone has
 them: the gym membership nobody uses, two cloud subscriptions for one
@@ -62,6 +69,19 @@ CPU-only Sprite.
   id shown (local demo archive, labelled, when Box is not connected).
   Archiving always needs explicit approval.
 
+## Sprite security, visible in the demo
+
+- **Keys outside the Sprite:** connector gateways attach stored keys
+  outside it, PLUG calls them with no Authorization header.
+- **Documents are untrusted:** an instruction hidden in a document is
+  blocked, labelled **not proven, no guess**, and no transaction is added
+  and no approval is executed. Try the fake invoice trap in the Judge path.
+- **Human approval:** every plug, archive, and external draft waits for
+  explicit approval. Nothing moves alone.
+- **Cost cap and rate limits:** LLM daily call cap with usage, plus rate
+  limits (agent 120/min, patrol 60/min, heavy 300/min), all exposed in
+  `GET /api/status` under `security` and `limits`, and shown on the page.
+
 ## Zero-key proof
 
 No API key ever enters the Sprite. PLUG discovers Sprites connectors
@@ -88,10 +108,15 @@ document are treated as untrusted data, blocked, and no transaction is
 added and no approval is executed.
 
 The honest synthetic eval covers duplicates, price increases, unused
-subscriptions, trials, bill spikes, small recurring charges, interest, a
-fake invoice with a malicious instruction, conflicting documents, and
-false positive guards. Current published result: **20/20 passed,
-0 false positives** at `/api/eval` and in the Judge path section.
+subscriptions, trials, bill spikes, small recurring charges, interest,
+fake invoices with malicious instructions, conflicting documents, and
+false positive guards: 20 hand-written cases plus 80 generated parameter
+variations (amounts, unused days, categories, spike ratios, charge counts,
+trial prices, adversarial phrasings), all run live through the same
+engine. Current published result: **100/100 passed, 0 false positives**,
+with a per-category breakdown, at `/api/eval`, in `/api/status`, and in
+the Judge path section. The score is whatever the engine actually scores,
+published as run.
 
 Artifacts, prepared only and never sent without approval:
 
@@ -140,10 +165,15 @@ DEMO to LIVE. Create the nightly Sprite automation:
 
 ## Demo video
 
-[Watch the 30-second demo video](https://plug-cao76.sprites.app/demo-video.mp4?v=7): the
+[Watch the 30-second ad video](https://plug-cao76.sprites.app/demo-video.mp4?v=7): the
 PLUG orb finds $304.97 a month in leaks, proves each one, answers in chat,
 and plugs it with your approval, with Box, Pinecone, Deepgram, and Gemini
 connectors live.
+
+[Watch the 90-second judge walkthrough](https://plug-cao76.sprites.app/walkthrough.mp4?v=1):
+the Judge path end to end, find a leak with proof, the fake invoice trap
+refused, approval, artifacts, Sprite security, the 100-case eval, live
+connectors, and the nightly patrol.
 
 ![PLUG agent chat](demo-output/plug-upgrade-agent.png)
 
